@@ -1,16 +1,11 @@
 package com.techullurgy.chessk.websockets
 
+import com.techullurgy.chessk.common.events.baseEventJson
+import com.techullurgy.chessk.common.events.client_to_server.*
 import com.techullurgy.chessk.domain.GameServer
-import com.techullurgy.chessk.shared.events.*
+import com.techullurgy.chessk.domain.MessageNotifier
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.serialization.json.Json
-import org.springframework.boot.ApplicationArguments
-import org.springframework.boot.ApplicationRunner
+import kotlinx.coroutines.flow.buffer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Component
@@ -22,7 +17,6 @@ import org.springframework.web.socket.config.annotation.WebSocketConfigurer
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 import org.springframework.web.socket.handler.TextWebSocketHandler
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 
 @Configuration
 @EnableWebSocket
@@ -34,28 +28,24 @@ class GameWebsocketConfiguration(
     }
 
     @Bean
-    fun baseEventJson(): Json {
-        return baseEventJson
-    }
+    fun coroutineDispatcher(): CoroutineDispatcher = Dispatchers.IO
 }
 
 @Component
 class GameWebsocketHandler(
-    private val baseEventJson: Json,
-    private val gameServer: GameServer
+    private val gameServer: GameServer,
+    private val notifier: MessageNotifier,
+    coroutineDispatcher: CoroutineDispatcher,
 ) : TextWebSocketHandler() {
 
     private val connections = ConcurrentHashMap<String, WebSocketSession>()
 
-    val broadcaster = Channel<String>()
-
     init {
-        CoroutineScope(Dispatchers.Default).launch {
-            broadcaster.receiveAsFlow()
-                .collect { msg ->
-                    connections.forEach {(_, v) ->
-                        v.sendMessage(TextMessage(msg))
-                    }
+        CoroutineScope(coroutineDispatcher + SupervisorJob()).launch {
+            notifier.observe()
+                .buffer(300)
+                .collect { (clientId, message) ->
+                    connections[clientId]?.sendMessage(TextMessage(message))
                 }
         }
     }
@@ -85,29 +75,14 @@ class GameWebsocketHandler(
     override fun afterConnectionEstablished(session: WebSocketSession) {
         super.afterConnectionEstablished(session)
 
-        connections[session.id] = session
+        val clientId = session.principal!!.name
+        connections[clientId] = session
     }
 
     override fun afterConnectionClosed(session: WebSocketSession, status: CloseStatus) {
         super.afterConnectionClosed(session, status)
 
-        connections.remove(session.id)
-    }
-}
-
-@Component
-class TestWebsocketRunner(
-    private val gameHandler: GameWebsocketHandler,
-): ApplicationRunner {
-    override fun run(args: ApplicationArguments) {
-        val executorDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-
-        CoroutineScope(executorDispatcher).launch {
-            (1..1000).asFlow().onEach { delay(1000) }
-                .onEach {
-                    gameHandler.broadcaster.send("Item - $it")
-                }
-                .launchIn(this)
-        }
+        val clientId = session.principal!!.name
+        connections.remove(clientId)
     }
 }

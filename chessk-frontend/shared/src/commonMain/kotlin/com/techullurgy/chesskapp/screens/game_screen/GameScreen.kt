@@ -12,11 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.techullurgy.chesskapp.core.utils.DeviceConfigurationType
-import com.techullurgy.chesskapp.core.utils.currentDeviceConfigurationType
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.DesktopGameScreen
+import com.techullurgy.chesskapp.screens.game_screen.adaptive.LocalDeviceType
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.PhoneLandscapeGameScreen
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.PhonePortraitGameScreen
-import com.techullurgy.chesskapp.screens.game_screen.adaptive.ProvideDeviceType
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.TabletLandscapeGameScreen
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.TabletPortraitGameScreen
 import com.techullurgy.chesskapp.screens.game_screen.models.GameState
@@ -28,32 +27,30 @@ fun GameScreen() {
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val deviceType = currentDeviceConfigurationType()
+    val deviceType = LocalDeviceType.current
 
-    ProvideDeviceType(deviceType) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-        ) {
-            when(state) {
-                GameState.Loading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+    ) {
+        when(state) {
+            GameState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
                 }
-                is GameState.Data -> {
-                    val dataState = state as GameState.Data
-                    when(deviceType) {
-                        DeviceConfigurationType.PhonePortrait -> PhonePortraitGameScreen(dataState)
-                        DeviceConfigurationType.PhoneLandscape -> PhoneLandscapeGameScreen(dataState)
-                        DeviceConfigurationType.TabletPortrait -> TabletPortraitGameScreen(dataState)
-                        DeviceConfigurationType.TabletLandscape -> TabletLandscapeGameScreen(dataState)
-                        DeviceConfigurationType.Desktop -> DesktopGameScreen(dataState)
-                    }
+            }
+            is GameState.Data -> {
+                val dataState = state as GameState.Data
+                when(deviceType) {
+                    DeviceConfigurationType.PhonePortrait -> PhonePortraitGameScreen(dataState)
+                    DeviceConfigurationType.PhoneLandscape -> PhoneLandscapeGameScreen(dataState)
+                    DeviceConfigurationType.TabletPortrait -> TabletPortraitGameScreen(dataState)
+                    DeviceConfigurationType.TabletLandscape -> TabletLandscapeGameScreen(dataState)
+                    DeviceConfigurationType.Desktop -> DesktopGameScreen(dataState)
                 }
             }
         }

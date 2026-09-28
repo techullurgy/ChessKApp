@@ -1,15 +1,10 @@
 package com.techullurgy.chessk.domain
 
-import com.techullurgy.chessk.shared.models.MoveShared
-import com.techullurgy.chessk.shared.models.PieceColorShared
+import com.techullurgy.chessk.common.events.server_to_client.GameCompletion
+import com.techullurgy.chessk.common.models.MoveShared
+import com.techullurgy.chessk.common.models.PieceColorShared
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.*
 
 typealias Board = List<GamePiece?>
 typealias CutPieces = List<GamePiece>
@@ -19,18 +14,18 @@ class Game(
     private val scope: CoroutineScope
 ) {
 
-    private val isGameStarted = MutableStateFlow<Boolean>(false)
+    private val isGameStarted = MutableStateFlow(false)
 
-    private val _boardState = MutableStateFlow(BoardState(roomId = roomId))
+    private val _boardState = MutableStateFlow<BoardState>(OngoingBoardState(roomId = roomId))
 
-    @OptIn(FlowPreview::class)
     val boardState = combine(
         _boardState.map { it.encode() },
         isGameStarted
     ) { boardState, isGameStarted ->
-        boardState.copy(gameStarted = isGameStarted)
+        if(boardState is OngoingEncodedBoardState) {
+            boardState.copy(gameStarted = isGameStarted)
+        } else boardState
     }
-        .debounce(1000)
         .stateIn(
             scope = scope,
             started = SharingStarted.WhileSubscribed(),
@@ -40,8 +35,9 @@ class Game(
     var currentPlayerColor: PieceColorShared = PieceColorShared.White
         private set
 
-    var selectedIndexForMove: Int = -1
-        private set
+    private var selectedIndexForMove: Int = NO_SELECTION
+
+    val canMakeMove: Boolean get() = selectedIndexForMove != NO_SELECTION
 
     val isStarted: Boolean get() = isGameStarted.value
 
@@ -61,8 +57,7 @@ class Game(
             is GameRook -> currentPiece.copy(index = to)
         }
 
-        val oppositeColor =
-            if (currentPlayerColor == PieceColorShared.White) PieceColorShared.Black else PieceColorShared.White
+        val oppositeColor = currentPlayerColor.opposite()
         val kingInCheckPosition = checkForOppositeKingInCheck(oppositeColor)
         val lastMove = MoveShared(selectedIndexForMove, to)
 
@@ -72,8 +67,11 @@ class Game(
         }
 
         if (checkForOppositeKingCheckMate(oppositeColor)) {
-            _boardState.value = _boardState.value.copy(
-//                gameOver = true,
+            _boardState.value = GameCompletedBoardState(
+                roomId = _boardState.value.roomId,
+                completion = GameCompletion.WON,
+                by = currentPlayerColor,
+                currentTurn = currentPlayerColor,
                 board = newBoard,
                 cutPieces = newCutPieces,
                 kingInCheckIndex = kingInCheckPosition,
@@ -84,8 +82,7 @@ class Game(
 
         changeTurnAndReset()
 
-        _boardState.value = _boardState.value.copy(
-//            gameOver = false,
+        _boardState.value = (_boardState.value as OngoingBoardState).copy(
             board = newBoard,
             cutPieces = newCutPieces,
             kingInCheckIndex = kingInCheckPosition,
@@ -100,11 +97,24 @@ class Game(
     }
 
     fun resetSelection() {
-        selectedIndexForMove = -1
+        selectedIndexForMove = NO_SELECTION
     }
 
     fun start() {
         isGameStarted.value = true
+    }
+
+    fun timeoutBy(timeoutPlayerColor: PieceColorShared) {
+        _boardState.value = GameCompletedBoardState(
+            roomId = _boardState.value.roomId,
+            board = _boardState.value.board,
+            cutPieces = _boardState.value.cutPieces,
+            currentTurn = _boardState.value.currentTurn,
+            kingInCheckIndex = _boardState.value.kingInCheckIndex,
+            lastMove = _boardState.value.lastMove,
+            completion = GameCompletion.WON,
+            by = timeoutPlayerColor.opposite()
+        )
     }
 
     private fun checkForOppositeKingInCheck(oppositeColor: PieceColorShared): Int? {
@@ -131,60 +141,11 @@ class Game(
     }
 
     private fun changeTurnAndReset() {
-        currentPlayerColor =
-            if (currentPlayerColor == PieceColorShared.White) PieceColorShared.Black else PieceColorShared.White
-        selectedIndexForMove = -1
+        currentPlayerColor = currentPlayerColor.opposite()
+        selectedIndexForMove = NO_SELECTION
     }
 }
 
-private data class BoardState(
-    val roomId: String,
-    val board: Board = initialBoard(),
-    val cutPieces: CutPieces = emptyList(),
-    val currentTurn: PieceColorShared = PieceColorShared.White,
-    val kingInCheckIndex: Int? = null,
-    val lastMove: MoveShared? = null,
-    val gameStarted: Boolean = false,
-)
+private fun PieceColorShared.opposite() = if (this == PieceColorShared.White) PieceColorShared.Black else PieceColorShared.White
 
-private fun BoardState.encode() = EncodedBoardState(
-    roomId = roomId,
-    board = board.map { it?.toSharedPiece() },
-    cutPieces = cutPieces.map { it.toSharedPiece() }.toSet(),
-    currentTurn = currentTurn,
-    kingInCheckIndex = kingInCheckIndex,
-    lastMove = lastMove,
-    gameStarted = gameStarted
-)
-
-private fun initialBoard(): Board = List(8 * 8) {
-    when(it.row) {
-        0 -> {
-            when(it.column) {
-                0, 7 -> GameRook(it, PieceColorShared.White)
-                1, 6 -> GameKnight(it, PieceColorShared.White)
-                2, 5 -> GameBishop(it, PieceColorShared.White)
-                3 -> GameQueen(it, PieceColorShared.White)
-                4 -> GameKing(it, PieceColorShared.White)
-                else -> null
-            }
-        }
-        1 -> {
-            GamePawn(it, PieceColorShared.White)
-        }
-        6 -> {
-            GamePawn(it, PieceColorShared.Black)
-        }
-        7 -> {
-            when(it.column) {
-                0, 7 -> GameRook(it, PieceColorShared.Black)
-                1, 6 -> GameKnight(it, PieceColorShared.Black)
-                2, 5 -> GameBishop(it, PieceColorShared.Black)
-                3 -> GameKing(it, PieceColorShared.Black)
-                4 -> GameQueen(it, PieceColorShared.Black)
-                else -> null
-            }
-        }
-        else -> null
-    }
-}
+private const val NO_SELECTION = -1

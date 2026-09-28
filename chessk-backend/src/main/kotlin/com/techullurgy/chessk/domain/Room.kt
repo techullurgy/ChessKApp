@@ -1,36 +1,23 @@
 package com.techullurgy.chessk.domain
 
-import com.techullurgy.chessk.shared.events.CellSelection
-import com.techullurgy.chessk.shared.events.GameStarted
-import com.techullurgy.chessk.shared.events.PieceMove
-import com.techullurgy.chessk.shared.events.ResetSelectionDone
-import com.techullurgy.chessk.shared.events.SelectionResult
-import com.techullurgy.chessk.shared.events.ServerToClientBaseEvent
-import com.techullurgy.chessk.shared.events.TimerUpdate
-import com.techullurgy.chessk.shared.models.GameRoomShared
-import com.techullurgy.chessk.shared.models.MemberShared
-import com.techullurgy.chessk.shared.models.MoveShared
-import com.techullurgy.chessk.shared.models.PieceColorShared
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import com.techullurgy.chessk.common.events.client_to_server.CellSelection
+import com.techullurgy.chessk.common.events.client_to_server.PieceMove
+import com.techullurgy.chessk.common.events.server_to_client.*
+import com.techullurgy.chessk.common.models.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 class Room(
     val id: String,
     val name: String,
     val description: String,
-    val createdBy: String
+    val createdBy: UserShared,
+    coroutineDispatcher: CoroutineDispatcher,
 ) {
-    private val coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val coroutineScope = CoroutineScope(coroutineDispatcher + SupervisorJob())
 
     private val game = Game(id, coroutineScope)
 
@@ -38,26 +25,37 @@ class Room(
 
     private var timerJob: Job? = null
 
+    // TODO("Change the logic, current is not correct")
+    val isActive: Boolean get() = game.isStarted
+
+    val createdAt = Clock.System.now()
+
+    val canStart: Boolean get() = players.size == 2
+
     fun addPlayer(player: Player) {
         if (players.size in 0 until 2) {
-            players.put(player.colorAssigned, player)
+            players[player.colorAssigned] = player
         }
     }
 
     fun removePlayer(clientId: String) {
-        players.entries.find { it.value.user.clientId == clientId }?.key?.let {
+        players.entries.find { it.value.user.userId == clientId }?.key?.let {
             players.remove(it)
         }
     }
 
     fun startGame() {
-        game.start()
-        observeBoardStateAndBroadcast()
-        runTimer()
+        if(canStart) {
+            game.start()
+            observeBoardStateAndBroadcast()
+            runTimer()
+        }
     }
 
     fun playerEntered(clientId: String) {
-        sendCurrentBoardStateToPlayer(clientId)
+        coroutineScope.launch {
+            sendCurrentBoardStateToPlayer(clientId)
+        }
     }
 
     fun cellSelectedForMove(data: CellSelection) {
@@ -67,13 +65,21 @@ class Room(
         val availableMoves = availableIndices.map {
             MoveShared(data.selectedIndex, it)
         }
-        sendToCurrentPlayer(SelectionResult(roomId = id, availableMoves = availableMoves, selectedIndex = data.selectedIndex))
+        coroutineScope.launch {
+            sendToCurrentPlayer(
+                SelectionResult(
+                    roomId = id,
+                    availableMoves = availableMoves,
+                    selectedIndex = data.selectedIndex
+                )
+            )
+        }
     }
 
     fun movePiece(data: PieceMove) {
         if(data.color != game.currentPlayerColor) return
 
-        if(game.selectedIndexForMove == -1) return
+        if(!game.canMakeMove) return
 
         game.move(data.to)
 
@@ -82,28 +88,24 @@ class Room(
 
     fun resetSelection() {
         game.resetSelection()
-        sendToCurrentPlayer(ResetSelectionDone(roomId = id))
+        coroutineScope.launch {
+            sendToCurrentPlayer(ResetSelectionDone(roomId = id))
+        }
+    }
+
+    fun isMember(clientId: String): Boolean {
+        return getAssignedPlayers().firstOrNull { it.user.userId == clientId } != null
     }
 
     fun getAssignedPlayers(): Set<Player> = players.values.toSet()
-
-    fun onUserSessionEstablished(clientId: String) {
-        if (game.isStarted) {
-            sendCurrentBoardStateToPlayer(clientId)
-        }
-    }
 
     private fun getGameStartedEvent(assignedColor: PieceColorShared) = GameStarted(
         roomId = id,
         assignedColor = assignedColor,
         members = players.entries.map {
             MemberShared(
-                roomId = id,
-                name = it.value.user.userName,
                 assignedColor = it.key,
-                userId = it.value.user.userId,
-                profilePicUrl = it.value.user.profilePicUrl,
-                isOwner = it.value.colorAssigned == assignedColor
+                user = it.value.user,
             )
         }
     )
@@ -114,21 +116,29 @@ class Room(
             val activePlayer = players.values.find { it.colorAssigned == game.currentPlayerColor } ?: return@launch
             val inactivePlayer = players.values.find { it.colorAssigned != game.currentPlayerColor } ?: return@launch
 
-            while(isActive) {
+            while(currentCoroutineContext().isActive && game.isStarted) {
                 activePlayer.timeLeft -= 1.seconds
+
                 val timerUpdate = TimerUpdate(
                     roomId = id,
                     whiteTime = if (activePlayer.colorAssigned == PieceColorShared.White) activePlayer.timeLeft.inWholeSeconds else inactivePlayer.timeLeft.inWholeSeconds,
                     blackTime = if (activePlayer.colorAssigned == PieceColorShared.Black) activePlayer.timeLeft.inWholeSeconds else inactivePlayer.timeLeft.inWholeSeconds
                 )
+
                 broadcast(timerUpdate)
-                delay(1000)
+
+                if(activePlayer.timeLeft == 0.seconds) {
+                    game.timeoutBy(activePlayer.colorAssigned)
+                    return@launch
+                }
+
+                delay(1.seconds)
             }
         }
     }
 
-    private fun sendCurrentBoardStateToPlayer(clientId: String) {
-        getAssignedPlayers().find { it.user.clientId == clientId }?.also {
+    private suspend fun sendCurrentBoardStateToPlayer(clientId: String) {
+        getAssignedPlayers().find { it.user.userId == clientId }?.also {
             it.sendEvent(getGameStartedEvent(it.colorAssigned))
             it.sendEvent(game.boardState.value.toGameUpdate())
         }
@@ -139,7 +149,7 @@ class Room(
             game.boardState.collectLatest {
                 broadcast(it.toGameUpdate())
             }
-        }
+        }.invokeOnCompletion { println("Board state flow completed!") }
     }
 
     private suspend fun broadcast(event: ServerToClientBaseEvent) {
@@ -149,7 +159,7 @@ class Room(
         }
     }
 
-    private fun sendToCurrentPlayer(event: ServerToClientBaseEvent) {
+    private suspend fun sendToCurrentPlayer(event: ServerToClientBaseEvent) {
         if (game.currentPlayerColor == PieceColorShared.White) {
             whitePlayerSend(event)
         } else {
@@ -157,20 +167,28 @@ class Room(
         }
     }
 
-    private fun whitePlayerSend(event: ServerToClientBaseEvent) =
+    private suspend fun whitePlayerSend(event: ServerToClientBaseEvent) =
         players[PieceColorShared.White]?.sendEvent(event)
 
-    private fun blackPlayerSend(event: ServerToClientBaseEvent) =
+    private suspend fun blackPlayerSend(event: ServerToClientBaseEvent) =
         players[PieceColorShared.Black]?.sendEvent(event)
 
     fun invalidateRoom() {
         coroutineScope.cancel()
     }
-}
 
-internal fun Room.toGameRoom() = GameRoomShared(
-    roomId = id,
-    roomName = name,
-    roomDescription = description,
-    createdBy = createdBy
-)
+    internal fun toGameRoom() = GameRoomShared(
+        roomId = id,
+        name = name,
+        description = description,
+        createdBy = createdBy,
+        createdAt = createdAt,
+        isActive = isActive,
+        players = players.entries.map {
+            MemberShared(
+                assignedColor = it.key,
+                user = it.value.user,
+            )
+        }
+    )
+}

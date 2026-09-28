@@ -1,6 +1,6 @@
 package com.techullurgy.chessk.domain
 
-import com.techullurgy.chessk.shared.models.PieceColorShared
+import com.techullurgy.chessk.common.models.PieceColorShared
 
 val Int.row get() = this / 8
 val Int.column get() = this % 8

@@ -20,7 +20,7 @@ kotlin {
 
 	sourceSets {
 		commonMain.dependencies {
-			implementation(app.kotlinx.serialization.json)
+			api(app.kotlinx.serialization.json)
 		}
 	}
 }

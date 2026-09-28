@@ -1,13 +1,13 @@
 package com.techullurgy.chessk.domain
 
-import com.techullurgy.chessk.shared.models.Bishop
-import com.techullurgy.chessk.shared.models.King
-import com.techullurgy.chessk.shared.models.Knight
-import com.techullurgy.chessk.shared.models.Pawn
-import com.techullurgy.chessk.shared.models.PieceColorShared
-import com.techullurgy.chessk.shared.models.PieceShared
-import com.techullurgy.chessk.shared.models.Queen
-import com.techullurgy.chessk.shared.models.Rook
+import com.techullurgy.chessk.common.models.Bishop
+import com.techullurgy.chessk.common.models.King
+import com.techullurgy.chessk.common.models.Knight
+import com.techullurgy.chessk.common.models.Pawn
+import com.techullurgy.chessk.common.models.PieceColorShared
+import com.techullurgy.chessk.common.models.PieceShared
+import com.techullurgy.chessk.common.models.Queen
+import com.techullurgy.chessk.common.models.Rook
 
 sealed class GamePiece(
     val pieceColor: PieceColorShared,
