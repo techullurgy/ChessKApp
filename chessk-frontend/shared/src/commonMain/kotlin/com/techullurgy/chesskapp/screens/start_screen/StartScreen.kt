@@ -1,6 +1,7 @@
 package com.techullurgy.chesskapp.screens.start_screen
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -70,6 +71,10 @@ fun StartScreen(
     onCreateRoom: (minutes: Int) -> Unit = {},
     onJoinRoom: (code: String) -> Unit = {},
     onLoginClick: () -> Unit = {},
+    userName: String? = null,
+    onLogout: () -> Unit = {},
+    isBusy: Boolean = false,
+    error: String? = null,
 ) {
     val deviceType = LocalDeviceType.current
     val wide = deviceType == DeviceConfigurationType.PhoneLandscape ||
@@ -93,7 +98,7 @@ fun StartScreen(
             ) {
                 Hero(centered = false, modifier = Modifier.weight(1f))
                 PlayPanel(
-                    onCreateRoom, onJoinRoom, onLoginClick,
+                    onCreateRoom, onJoinRoom, onLoginClick, userName, onLogout, isBusy, error,
                     modifier = Modifier.weight(1f).widthIn(max = 480.dp)
                 )
             }
@@ -110,7 +115,7 @@ fun StartScreen(
                 Hero(centered = true)
                 Spacer(Modifier.height(32.dp))
                 PlayPanel(
-                    onCreateRoom, onJoinRoom, onLoginClick,
+                    onCreateRoom, onJoinRoom, onLoginClick, userName, onLogout, isBusy, error,
                     modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)
                 )
             }
@@ -188,6 +193,10 @@ private fun PlayPanel(
     onCreateRoom: (Int) -> Unit,
     onJoinRoom: (String) -> Unit,
     onLoginClick: () -> Unit,
+    userName: String?,
+    onLogout: () -> Unit,
+    isBusy: Boolean,
+    error: String?,
     modifier: Modifier = Modifier,
 ) {
     val colors = ChessKTheme.colors
@@ -236,8 +245,9 @@ private fun PlayPanel(
                                 }
                             }
                             AppButton(
-                                label = "Create room",
+                                label = if (isBusy) "Creating…" else "Create room",
                                 onClick = { onCreateRoom(minutes) },
+                                enabled = !isBusy,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -248,13 +258,21 @@ private fun PlayPanel(
                                 placeholderText = "Room code",
                             )
                             AppButton(
-                                label = "Join room",
+                                label = if (isBusy) "Joining…" else "Join room",
                                 onClick = { onJoinRoom(codeState.text.toString().trim()) },
-                                enabled = codeState.text.isNotBlank(),
+                                enabled = codeState.text.isNotBlank() && !isBusy,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
+                }
+
+                AnimatedVisibility(visible = error != null) {
+                    Text(
+                        error.orEmpty(),
+                        style = ChessKTheme.typography.caption,
+                        color = colors.danger,
+                    )
                 }
 
                 Row(
@@ -262,14 +280,18 @@ private fun PlayPanel(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Already a player? ", style = ChessKTheme.typography.caption, color = colors.textSecondary)
                     Text(
-                        "Log in",
+                        if (userName != null) "Playing as $userName · " else "Already a player? ",
+                        style = ChessKTheme.typography.caption,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        if (userName != null) "Log out" else "Log in",
                         style = ChessKTheme.typography.captionBold,
                         color = colors.accent,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onLoginClick)
+                            .clickable(onClick = if (userName != null) onLogout else onLoginClick)
                             .padding(horizontal = 4.dp, vertical = 2.dp)
                     )
                 }

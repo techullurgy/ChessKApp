@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -17,12 +18,16 @@ import com.techullurgy.chesskapp.screens.game_screen.components.PlayerCard
 import com.techullurgy.chesskapp.screens.game_screen.components.TurnBanner
 import com.techullurgy.chesskapp.screens.game_screen.models.GameState
 
+/** Supplied by the game screen so every adaptive layout can forward taps without threading a parameter through each. */
+internal val LocalCellClick = staticCompositionLocalOf<((index: Int) -> Unit)?> { null }
+
 @Composable
 internal fun GameBoard(state: GameState.Data, modifier: Modifier = Modifier) {
     ChessBoard(
         board = state.board,
         turn = state.turn,
         kingCheckIndices = state.kingCheckIndices,
+        onCellClick = LocalCellClick.current,
         modifier = modifier.then(SquareModifier())
     )
 }

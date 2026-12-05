@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,10 +30,14 @@ fun RegisterScreen(
     val viewModel = viewModel { RegisterViewModel() }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    LaunchedEffect(state.isRegistered) {
+        if (state.isRegistered) onRegistered()
+    }
+
     RegisterContent(
         state = state,
         onAvatarChanged = { viewModel.uiAction(RegisterAction.UiAction.OnAvatarChanged(it)) },
-        onRegistered = onRegistered,
+        onRegistered = { viewModel.uiAction(RegisterAction.UiAction.OnRegistrationTriggered) },
         onLoginClick = onLoginClick
     )
 }
@@ -56,9 +61,12 @@ internal fun RegisterContent(
         AppTextField(state = state.username, placeholderText = "Username")
         AppSecureTextField(state = state.password, placeholderText = "Password")
 
+        AuthError(state.error)
+
         AppButton(
-            label = "Create account",
+            label = if (state.isBusy) "Creating account…" else "Create account",
             onClick = onRegistered,
+            enabled = !state.isBusy,
             modifier = Modifier.fillMaxWidth()
         )
 

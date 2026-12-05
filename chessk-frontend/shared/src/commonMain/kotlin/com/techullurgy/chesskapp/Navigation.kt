@@ -8,6 +8,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.techullurgy.chesskapp.core.data.AppGraph
+import com.techullurgy.chesskapp.screens.start_screen.StartViewModel
+import kotlinx.coroutines.launch
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -58,10 +65,22 @@ fun Navigation() {
         predictivePopTransitionSpec = { backwardTransition },
         entryProvider = entryProvider {
             entry<Start> {
+                val viewModel = viewModel { StartViewModel() }
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                val user by AppGraph.currentUser.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
                 StartScreen(
-                    onCreateRoom = { backStack.add(Game) },
-                    onJoinRoom = { backStack.add(Game) },
-                    onLoginClick = { backStack.add(Login) }
+                    onCreateRoom = { minutes ->
+                        viewModel.createRoom(minutes, onNeedLogin = { backStack.add(Login) }, onReady = { backStack.add(Game(it)) })
+                    },
+                    onJoinRoom = { code ->
+                        viewModel.joinRoom(code, onNeedLogin = { backStack.add(Login) }, onReady = { backStack.add(Game(it)) })
+                    },
+                    onLoginClick = { backStack.add(Login) },
+                    userName = user?.displayName,
+                    onLogout = { scope.launch { AppGraph.signOut() } },
+                    isBusy = state.isBusy,
+                    error = state.error,
                 )
             }
             entry<Login> {
@@ -76,8 +95,8 @@ fun Navigation() {
                     onLoginClick = goBack
                 )
             }
-            entry<Game> {
-                GameScreen()
+            entry<Game> { key ->
+                GameScreen(roomId = key.roomId, onExit = goHome)
             }
         }
     )
@@ -90,7 +109,7 @@ private data object Start: NavKey
 private data object Login: NavKey
 
 @Serializable
-private data object Game: NavKey
+private data class Game(val roomId: String): NavKey
 
 @Serializable
 private data object Register: NavKey

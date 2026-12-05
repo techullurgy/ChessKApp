@@ -40,6 +40,7 @@ kmpConvention {
 
     ktor {
         enabled = true
+        websocket = true
     }
 }
 
@@ -47,6 +48,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(app.compose.material3.adaptive)
+            implementation("com.techullurgy.chessk:chessk-common")
             implementation(app.datastore.core)
             implementation(app.datastore.preferences.core)
         }

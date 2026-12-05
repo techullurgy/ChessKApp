@@ -90,6 +90,7 @@ internal fun TurnBanner(state: GameState.Data, modifier: Modifier = Modifier) {
     val colors = ChessKTheme.colors
 
     val mode = when {
+        state.result != null -> BannerMode.Over
         state.kingCheckIndices.isNotEmpty() -> BannerMode.Check
         state.isYourTurn -> BannerMode.YourMove
         else -> BannerMode.Waiting
@@ -98,6 +99,7 @@ internal fun TurnBanner(state: GameState.Data, modifier: Modifier = Modifier) {
     val bg by animateColorAsState(
         when (mode) {
             BannerMode.Check -> colors.danger
+            BannerMode.Over -> colors.accentAlt
             BannerMode.YourMove -> colors.accent
             BannerMode.Waiting -> colors.surface
         },
@@ -106,7 +108,7 @@ internal fun TurnBanner(state: GameState.Data, modifier: Modifier = Modifier) {
     )
     val fg by animateColorAsState(
         when (mode) {
-            BannerMode.Waiting -> colors.textPrimary
+            BannerMode.Waiting, BannerMode.Over -> colors.textPrimary
             BannerMode.Check -> androidx.compose.ui.graphics.Color.White
             BannerMode.YourMove -> colors.textOnAccent
         },
@@ -134,6 +136,7 @@ internal fun TurnBanner(state: GameState.Data, modifier: Modifier = Modifier) {
         ) { m ->
             when (m) {
                 BannerMode.Check -> Text("Check! Protect your king", style = ChessKTheme.typography.bodyBold, color = fg, fontSize = 15.sp)
+                BannerMode.Over -> Text(state.result.orEmpty(), style = ChessKTheme.typography.bodyBold, color = fg, fontSize = 15.sp)
                 BannerMode.YourMove -> Text("Your move", style = ChessKTheme.typography.bodyBold, color = fg, fontSize = 15.sp)
                 BannerMode.Waiting -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Opponent is thinking", style = ChessKTheme.typography.bodyBold, color = fg, fontSize = 15.sp)
@@ -145,7 +148,7 @@ internal fun TurnBanner(state: GameState.Data, modifier: Modifier = Modifier) {
     }
 }
 
-private enum class BannerMode { Check, YourMove, Waiting }
+private enum class BannerMode { Check, YourMove, Waiting, Over }
 
 @Composable
 private fun ThinkingDots(color: androidx.compose.ui.graphics.Color) {

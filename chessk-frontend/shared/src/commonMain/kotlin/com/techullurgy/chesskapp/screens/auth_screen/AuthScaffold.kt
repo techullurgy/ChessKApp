@@ -129,3 +129,16 @@ internal fun AuthScaffold(
         }
     }
 }
+
+
+/** Inline, animated error line used by the login and register forms. */
+@androidx.compose.runtime.Composable
+internal fun AuthError(message: String?) {
+    androidx.compose.animation.AnimatedVisibility(visible = message != null) {
+        androidx.compose.material3.Text(
+            text = message.orEmpty(),
+            style = com.techullurgy.chesskapp.core.theme.ChessKTheme.typography.caption,
+            color = com.techullurgy.chesskapp.core.theme.ChessKTheme.colors.danger,
+        )
+    }
+}

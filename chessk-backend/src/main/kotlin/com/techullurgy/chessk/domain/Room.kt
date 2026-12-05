@@ -58,9 +58,15 @@ class Room(
     }
 
     fun playerEntered(clientId: String) {
-        if (canStart && !game.isStarted) startGame()
+        val justStarted = canStart && !game.isStarted
+        if (justStarted) startGame()
         coroutineScope.launch {
-            sendCurrentBoardStateToPlayer(clientId)
+            if (justStarted) {
+                // Tell the player who was already waiting that the game has begun.
+                getAssignedPlayers().forEach { sendCurrentBoardStateToPlayer(it.user.userId) }
+            } else {
+                sendCurrentBoardStateToPlayer(clientId)
+            }
         }
     }
 

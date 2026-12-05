@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,8 +27,14 @@ fun LoginScreen(
     onRegisterClick: () -> Unit = {},
 ) {
     val colors = ChessKTheme.colors
-    val username = rememberTextFieldState()
-    val password = rememberTextFieldState()
+    val viewModel = viewModel { LoginViewModel() }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val username = viewModel.username
+    val password = viewModel.password
+
+    LaunchedEffect(state.isLoggedIn) {
+        if (state.isLoggedIn) onLoggedIn()
+    }
 
     AuthScaffold(
         headline = "Welcome\nback.",
@@ -34,9 +43,12 @@ fun LoginScreen(
         AppTextField(state = username, placeholderText = "Username")
         AppSecureTextField(state = password, placeholderText = "Password")
 
+        AuthError(state.error)
+
         AppButton(
-            label = "Log in",
-            onClick = onLoggedIn,
+            label = if (state.isBusy) "Logging in…" else "Log in",
+            onClick = viewModel::login,
+            enabled = !state.isBusy,
             modifier = Modifier.fillMaxWidth()
         )
 

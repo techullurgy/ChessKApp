@@ -5,6 +5,11 @@ import com.techullurgy.chesskapp.screens.game_screen.components.BOARD_SIZE_COUNT
 sealed interface GameState {
     data object Loading: GameState
 
+    /** Seated and connected, waiting for the opponent to join with [roomCode]. */
+    data class Waiting(val roomCode: String): GameState
+
+    data class Failed(val message: String): GameState
+
     data class Data(
         val you: UiParticipant,
         val other: UiParticipant,
@@ -14,6 +19,8 @@ sealed interface GameState {
         val kingCheckIndices: List<Int>,
         val yourTime: Long,
         val opponentTime: Long,
+        /** Set once the game is over, e.g. "You won on time". */
+        val result: String? = null,
     ): GameState {
         val isYourTurn = turn is UiTurn.YourTurn
 
