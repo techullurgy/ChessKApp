@@ -171,7 +171,7 @@ private fun ThinkingDots(color: androidx.compose.ui.graphics.Color) {
 @Composable
 internal fun CapturedPieces(pieces: List<UiPiece>, modifier: Modifier = Modifier) {
     val colors = ChessKTheme.colors
-    GlassCard(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), elevation = 4.dp) {
+    GlassCard(modifier = modifier.fillMaxWidth(), cornerRadius = 20.dp) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).animateContentSize()) {
             Text("Captured", style = ChessKTheme.typography.captionSemiBold, color = colors.textSecondary)
             Spacer(Modifier.size(8.dp))

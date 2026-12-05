@@ -54,7 +54,7 @@ class RegisterViewModel: ViewModel() {
 data class RegisterUiState(
     val username: TextFieldState = TextFieldState(),
     val password: TextFieldState = TextFieldState(),
-    val selectedAvatar: String? = "meme_1",
+    val selectedAvatar: String? = "memo_1",
     val usernameError: String? = null,
     val passwordError: String? = null
 )

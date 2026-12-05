@@ -39,6 +39,10 @@ dependencyResolutionManagement {
         create("project") {
             from(files("../gradle/project.versions.toml"))
         }
+        // The convention plugins look this catalog up by the name "projectLibs".
+        create("projectLibs") {
+            from(files("../gradle/project.versions.toml"))
+        }
     }
 
     repositories {
@@ -57,7 +61,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-//include(":androidApp")
+include(":androidApp")
 //include(":desktopApp")
 
 include(":shared")

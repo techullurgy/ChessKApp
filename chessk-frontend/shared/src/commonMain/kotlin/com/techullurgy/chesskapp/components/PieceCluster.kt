@@ -34,11 +34,11 @@ private data class Floater(
 )
 
 private val floaters = listOf(
-    Floater(Res.drawable.ic_white_king, -0.85f, -0.75f, 120.dp, -12f, 0.55f, 0.dp, 5200, 0),
-    Floater(Res.drawable.ic_black_queen, 0.9f, -0.35f, 150.dp, 10f, 0.45f, 1.dp, 6400, 900),
-    Floater(Res.drawable.ic_white_rook, -0.9f, 0.55f, 90.dp, 8f, 0.35f, 3.dp, 4800, 1700),
-    Floater(Res.drawable.ic_black_bishop, 0.75f, 0.85f, 110.dp, -9f, 0.4f, 2.dp, 5600, 400),
-    Floater(Res.drawable.ic_white_sepoy, 0.1f, -0.95f, 70.dp, 14f, 0.3f, 4.dp, 4400, 1300),
+    Floater(Res.drawable.ic_white_king, -0.85f, -0.75f, 120.dp, -12f, 0.28f, 0.dp, 5200, 0),
+    Floater(Res.drawable.ic_black_queen, 0.9f, -0.35f, 150.dp, 10f, 0.22f, 1.dp, 6400, 900),
+    Floater(Res.drawable.ic_white_rook, -0.9f, 0.55f, 90.dp, 8f, 0.2f, 3.dp, 4800, 1700),
+    Floater(Res.drawable.ic_black_bishop, 0.75f, 0.85f, 110.dp, -9f, 0.2f, 2.dp, 5600, 400),
+    Floater(Res.drawable.ic_white_sepoy, 0.1f, -0.95f, 70.dp, 14f, 0.18f, 4.dp, 4400, 1300),
 )
 
 /** Decorative, softly drifting chess pieces scattered across the screen. */

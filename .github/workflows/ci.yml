@@ -16,9 +16,10 @@ permissions:
   contents: read
 
 env:
-  # The committed Gradle wrappers point at a local file path, so CI installs the
-  # same Gradle version explicitly and calls `gradle` instead of `./gradlew`.
-  GRADLE_VERSION: "9.7.1"
+  # The committed wrapper properties point at a file on a developer machine, so CI
+  # regenerates them from gradle/wrapper/gradle-wrapper.properties.template.
+  # Must be the "-all" distribution: the template pins that archive's checksum.
+  GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.7.1-all.zip
 
 jobs:
   # 1) Build the Android and JVM targets of the shared module for this branch's latest commit.
@@ -37,13 +38,18 @@ jobs:
       # Installs the Android SDK command-line tools and accepts licences.
       - uses: android-actions/setup-android@v3
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Set up Gradle wrapper
+        run: |
+          sh gradle-wrapper-setup.sh
+          # The Android CLI and `./gradlew` need a wrapper script inside chessk-frontend.
+          cp gradlew chessk-frontend/gradlew
+          chmod +x chessk-frontend/gradlew
 
-      - name: Build shared module (JVM jar + Android)
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build JVM (shared jar) and Android (debug APK)
         working-directory: chessk-frontend
-        run: gradle :shared:jvmJar :shared:assembleAndroidMain --no-daemon
+        run: ./gradlew :shared:jvmJar :androidApp:assembleDebug --no-daemon
 
   # 2) Render every Compose @Preview to PNG with the Android CLI, then publish them
   #    to the "Preview Screenshots" draft release.
@@ -59,9 +65,10 @@ jobs:
       group: preview-screenshots-release
       cancel-in-progress: false
     env:
-      # Gradle project (and optional @variant) that contains the @Preview functions.
-      # Adjust if the Android CLI needs a variant for this Kotlin Multiplatform module.
-      PREVIEW_TARGET: ":shared"
+      # The Android CLI only accepts com.android.application / library modules, not the
+      # Kotlin Multiplatform :shared module. `list --all` also finds the @Preview
+      # functions of :shared, which :androidApp depends on.
+      PREVIEW_TARGET: ":androidApp"
       BRANCH: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
@@ -73,9 +80,14 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
+      - name: Set up Gradle wrapper
+        run: |
+          sh gradle-wrapper-setup.sh
+          # The Android CLI and `./gradlew` need a wrapper script inside chessk-frontend.
+          cp gradlew chessk-frontend/gradlew
+          chmod +x chessk-frontend/gradlew
+
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
 
       - name: Install Android CLI
         run: |
@@ -91,7 +103,7 @@ jobs:
           mkdir -p "$out"
 
           # `list` prints one fully qualified @Preview function name per line.
-          android preview list "$PREVIEW_TARGET" \
+          android preview list "$PREVIEW_TARGET" --all \
             | grep -E '^[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)+$' \
             | sort -u > "$RUNNER_TEMP/previews.txt" || true
 
@@ -105,7 +117,10 @@ jobs:
           args=()
           while read -r fqn; do args+=("--fqn=$fqn"); done < "$RUNNER_TEMP/previews.txt"
 
-          android preview render "$PREVIEW_TARGET" "${args[@]}" --output "$out"
+          # A preview that cannot render offscreen makes the command exit non-zero while the
+          # others still produce PNGs. Keep going and only fail when nothing was rendered.
+          android preview render "$PREVIEW_TARGET" "${args[@]}" --output "$out" \
+            || echo "::warning::Some previews failed to render (see the log above)"
 
           count=$(find "$out" -name '*.png' | wc -l)
           echo "Rendered $count PNG files"

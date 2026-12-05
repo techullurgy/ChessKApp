@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import kotlinx.coroutines.delay
 
 /** Fades + slides its content in after `index * stepMillis`, giving lists a cascading entrance. */
@@ -28,10 +29,14 @@ fun Staggered(
     stepMillis: Int = 80,
     content: @Composable () -> Unit
 ) {
-    var visible by remember { mutableStateOf(false) }
+    // In previews / screenshot rendering there is no time to play the entrance, so show it at once.
+    val inspecting = LocalInspectionMode.current
+    var visible by remember { mutableStateOf(inspecting) }
     LaunchedEffect(Unit) {
-        delay(index * stepMillis.toLong())
-        visible = true
+        if (!visible) {
+            delay(index * stepMillis.toLong())
+            visible = true
+        }
     }
     AnimatedVisibility(
         visible = visible,

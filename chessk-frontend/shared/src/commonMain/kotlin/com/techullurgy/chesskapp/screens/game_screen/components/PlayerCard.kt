@@ -59,17 +59,12 @@ internal fun PlayerCard(
     avatarSize: Dp = 56.dp,
 ) {
     val colors = ChessKTheme.colors
-    val glow by animateColorAsState(
-        if (isActive) colors.accent else Color.Black,
-        tween(400),
-        label = "cardGlow"
-    )
+    val glow by animateColorAsState(colors.accent, tween(400), label = "cardGlow")
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        elevation = if (isActive) 22.dp else 8.dp,
-        glow = glow
+        cornerRadius = 24.dp,
+        glow = if (isActive) glow else null
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

@@ -18,7 +18,8 @@ kmpConvention {
     }
 
     jvm {}
-    js { enabled = true }
+    // androidx.datastore has no Kotlin/JS target, so only wasmJs is built for the web.
+    js { enabled = false }
     wasm { enabled = true }
 
     compose {
