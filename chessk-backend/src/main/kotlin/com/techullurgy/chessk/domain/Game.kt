@@ -11,12 +11,15 @@ typealias CutPieces = List<GamePiece>
 
 class Game(
     roomId: String,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    startingBoard: Board? = null,
 ) {
 
     private val isGameStarted = MutableStateFlow(false)
 
-    private val _boardState = MutableStateFlow<BoardState>(OngoingBoardState(roomId = roomId))
+    private val _boardState = MutableStateFlow<BoardState>(
+        if (startingBoard != null) OngoingBoardState(roomId = roomId, board = startingBoard) else OngoingBoardState(roomId = roomId)
+    )
 
     val boardState = combine(
         _boardState.map { it.encode() },
@@ -41,59 +44,75 @@ class Game(
 
     val isStarted: Boolean get() = isGameStarted.value
 
-    fun move(to: Int) {
-        val newCutPieces: CutPieces = if(_boardState.value.board[to] != null) {
-            _boardState.value.cutPieces.toMutableList().apply {
-                add(_boardState.value.board[to]!!)
-            }.toList()
-        } else _boardState.value.cutPieces
+    /** Plays the selected piece to [to]. Returns false (and changes nothing) if that isn't a legal move. */
+    fun move(to: Int): Boolean {
+        val current = _boardState.value
+        val from = selectedIndexForMove
+        if (from == NO_SELECTION || current !is OngoingBoardState) return false
+        val piece = current.board.getOrNull(from) ?: return false
+        if (piece.pieceColor != currentPlayerColor) return false
+        if (to !in piece.getAvailableIndices(current.board)) return false
 
-        val newPiece = when(val currentPiece = _boardState.value.board[selectedIndexForMove]!!) {
-            is GameBishop -> currentPiece.copy(index = to)
-            is GameKing -> currentPiece.copy(index = to)
-            is GameKnight -> currentPiece.copy(index = to)
-            is GamePawn -> currentPiece.copy(index = to, isFirstMoveDone = true)
-            is GameQueen -> currentPiece.copy(index = to)
-            is GameRook -> currentPiece.copy(index = to)
+        val captured = current.board[to]
+        val newCutPieces: CutPieces = if (captured != null) current.cutPieces + captured else current.cutPieces
+
+        val promotionRow = if (piece.pieceColor == PieceColorShared.White) 7 else 0
+        val newPiece: GamePiece = when (piece) {
+            is GameBishop -> piece.copy(index = to)
+            is GameKing -> piece.copy(index = to)
+            is GameKnight -> piece.copy(index = to)
+            // Pawns that reach the far rank are promoted to a queen.
+            is GamePawn -> if (to.row == promotionRow) GameQueen(to, piece.color) else piece.copy(index = to, isFirstMoveDone = true)
+            is GameQueen -> piece.copy(index = to)
+            is GameRook -> piece.copy(index = to)
         }
 
-        val oppositeColor = currentPlayerColor.opposite()
-        val kingInCheckPosition = checkForOppositeKingInCheck(oppositeColor)
-        val lastMove = MoveShared(selectedIndexForMove, to)
-
-        val newBoard = _boardState.value.board.toMutableList().apply {
-            this[selectedIndexForMove] = null
+        val newBoard = current.board.toMutableList().apply {
+            this[from] = null
             this[to] = newPiece
         }
 
-        if (checkForOppositeKingCheckMate(oppositeColor)) {
+        val mover = currentPlayerColor
+        val opponent = mover.opposite()
+        val lastMove = MoveShared(from, to)
+        val kingInCheckPosition = kingInCheckIndex(newBoard, opponent)
+        val opponentHasMoves = hasLegalMove(newBoard, opponent)
+
+        if (!opponentHasMoves || isInsufficientMaterial(newBoard)) {
+            val checkmate = !opponentHasMoves && kingInCheckPosition != null
             _boardState.value = GameCompletedBoardState(
-                roomId = _boardState.value.roomId,
-                completion = GameCompletion.WON,
-                by = currentPlayerColor,
-                currentTurn = currentPlayerColor,
+                roomId = current.roomId,
+                completion = if (checkmate) GameCompletion.WON else GameCompletion.TIED,
+                by = if (checkmate) mover else null,
+                currentTurn = mover,
                 board = newBoard,
                 cutPieces = newCutPieces,
                 kingInCheckIndex = kingInCheckPosition,
                 lastMove = lastMove,
             )
-            return
+            return true
         }
 
         changeTurnAndReset()
 
-        _boardState.value = (_boardState.value as OngoingBoardState).copy(
+        _boardState.value = current.copy(
             board = newBoard,
             cutPieces = newCutPieces,
             kingInCheckIndex = kingInCheckPosition,
             currentTurn = currentPlayerColor,
             lastMove = lastMove,
         )
+        return true
     }
 
     fun cellSelectedForMove(index: Int): List<Int> {
+        val piece = _boardState.value.board.getOrNull(index)
+        if (piece == null || piece.pieceColor != currentPlayerColor) {
+            selectedIndexForMove = NO_SELECTION
+            return emptyList()
+        }
         selectedIndexForMove = index
-        return _boardState.value.board[selectedIndexForMove]!!.getAvailableIndices(_boardState.value.board)
+        return piece.getAvailableIndices(_boardState.value.board)
     }
 
     fun resetSelection() {
@@ -117,27 +136,21 @@ class Game(
         )
     }
 
-    private fun checkForOppositeKingInCheck(oppositeColor: PieceColorShared): Int? {
-        val oppositeGameKingPosition = _boardState.value.board.filterIsInstance<GameKing>()
-            .first { it.color == oppositeColor }.index
-
-        _boardState.value.board.filterNotNull().filter { it.pieceColor != oppositeColor }
-            .forEach {
-                if (it.getAvailableIndices(_boardState.value.board)
-                        .contains(oppositeGameKingPosition)
-                ) return oppositeGameKingPosition
-            }
-
-        return null
+    /** Index of [color]'s king if it is attacked on [board], else null. */
+    private fun kingInCheckIndex(board: Board, color: PieceColorShared): Int? {
+        val king = board.filterIsInstance<GameKing>().firstOrNull { it.color == color } ?: return null
+        return king.index.takeIf {
+            board.filterNotNull().any { piece -> piece.pieceColor != color && king.index in piece.attackedIndices(board) }
+        }
     }
 
-    private fun checkForOppositeKingCheckMate(oppositeColor: PieceColorShared): Boolean {
-        _boardState.value.board.filterNotNull().filter { it.pieceColor == oppositeColor }
-            .forEach {
-                if(it.getAvailableIndices(_boardState.value.board).isNotEmpty()) return false
-            }
+    private fun hasLegalMove(board: Board, color: PieceColorShared): Boolean =
+        board.filterNotNull().filter { it.pieceColor == color }.any { it.getAvailableIndices(board).isNotEmpty() }
 
-        return true
+    /** King vs king, or king plus a single minor piece vs king: neither side can mate. */
+    private fun isInsufficientMaterial(board: Board): Boolean {
+        val others = board.filterNotNull().filter { it !is GameKing }
+        return others.isEmpty() || (others.size == 1 && (others.single() is GameBishop || others.single() is GameKnight))
     }
 
     private fun changeTurnAndReset() {

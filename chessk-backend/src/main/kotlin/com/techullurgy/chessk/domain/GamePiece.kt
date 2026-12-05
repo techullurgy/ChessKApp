@@ -202,6 +202,9 @@ sealed class GamePiece(
         return indices
     }
 
+    /** Cells this piece attacks, ignoring whether moving there would expose its own king. */
+    fun attackedIndices(board: List<GamePiece?>): List<Int> = getAvailableMovesAt(board)
+
     fun getAvailableIndices(board: List<GamePiece?>): List<Int> {
         return getAvailableMovesAt(board).filter {
             val piece = this
@@ -261,27 +264,21 @@ data class GamePawn(
         val currentColumn = index.column
 
         val nextRow = currentRow + direction
-        val nextColumns = listOf(currentColumn-1, currentColumn, currentColumn+1)
+        if (nextRow !in 0..7) return result
+
+        listOf(currentColumn - 1, currentColumn + 1)
             .filter { it in 0..7 }
-            .filter {
-                if(it != currentColumn) {
-                    // Opposite piece is available in diagonal
-                    !board.isEmptyCell(nextRow, it) && board.canPlace(nextRow, it, pieceColor)
-                } else {
-                    board.isEmptyCell(nextRow, it)
-                }
-            }
+            // Diagonal steps are only possible onto an opposing piece.
+            .filter { !board.isEmptyCell(nextRow, it) && board.canPlace(nextRow, it, pieceColor) }
+            .forEach { result.add(nextRow rowAndColumn it) }
 
-        if(nextRow in 0..7) {
-            nextColumns.forEach {
-                result.add(nextRow rowAndColumn it)
-            }
-        }
+        if (board.isEmptyCell(nextRow, currentColumn)) {
+            result.add(nextRow rowAndColumn currentColumn)
 
-        if(!isFirstMoveDone) {
-            val twoStepIndex = (currentRow + 2*direction) rowAndColumn currentColumn
-            if(board.isEmptyCell(twoStepIndex.row, twoStepIndex.column))
-                result.add(twoStepIndex)
+            val twoStepRow = currentRow + 2 * direction
+            if (!isFirstMoveDone && twoStepRow in 0..7 && board.isEmptyCell(twoStepRow, currentColumn)) {
+                result.add(twoStepRow rowAndColumn currentColumn)
+            }
         }
 
         return result

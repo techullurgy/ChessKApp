@@ -35,7 +35,7 @@ data class GameCompletedEncodedBoardState(
     override val kingInCheckIndex: Int?,
     override val lastMove: MoveShared?,
     val completion: GameCompletion,
-    val by: PieceColorShared
+    val by: PieceColorShared?
 ): EncodedBoardState
 
 fun EncodedBoardState.toGameUpdate() = when(this) {

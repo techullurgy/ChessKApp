@@ -31,7 +31,7 @@ data class GameCompletedBoardState(
     override val kingInCheckIndex: Int?,
     override val lastMove: MoveShared?,
     val completion: GameCompletion,
-    val by: PieceColorShared
+    val by: PieceColorShared?
 ): BoardState
 
 private fun initialBoard(): Board = List(8 * 8) {
@@ -57,8 +57,8 @@ private fun initialBoard(): Board = List(8 * 8) {
                 0, 7 -> GameRook(it, PieceColorShared.Black)
                 1, 6 -> GameKnight(it, PieceColorShared.Black)
                 2, 5 -> GameBishop(it, PieceColorShared.Black)
-                3 -> GameKing(it, PieceColorShared.Black)
-                4 -> GameQueen(it, PieceColorShared.Black)
+                3 -> GameQueen(it, PieceColorShared.Black)
+                4 -> GameKing(it, PieceColorShared.Black)
                 else -> null
             }
         }

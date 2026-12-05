@@ -93,7 +93,7 @@ class Room(
 
         if(!game.canMakeMove) return
 
-        game.move(data.to)
+        if (!game.move(data.to)) return
 
         runTimer()
     }
