@@ -6,7 +6,6 @@ import com.techullurgy.chessk.domain.GameServer
 import com.techullurgy.chessk.domain.MessageNotifier
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.buffer
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Component
 import org.springframework.web.socket.CloseStatus
@@ -26,9 +25,6 @@ class GameWebsocketConfiguration(
     override fun registerWebSocketHandlers(registry: WebSocketHandlerRegistry) {
         registry.addHandler(handler, "/game").setAllowedOrigins("*")
     }
-
-    @Bean
-    fun coroutineDispatcher(): CoroutineDispatcher = Dispatchers.IO
 }
 
 @Component
@@ -59,8 +55,14 @@ class GameWebsocketHandler(
                 val room = gameServer.getRoomById(event.roomId) ?: return
                 room.cellSelectedForMove(event)
             }
-            is Disconnected -> TODO()
-            is EnterRoomHandshake -> TODO()
+            is Disconnected -> {
+                gameServer.getRoomById(event.roomId)?.playerLeft(session.principal!!.name)
+            }
+            is EnterRoomHandshake -> {
+                val clientId = session.principal!!.name
+                val room = gameServer.getRoomById(event.roomId) ?: return
+                if (room.isMember(clientId)) room.playerEntered(clientId)
+            }
             is PieceMove -> {
                 val room = gameServer.getRoomById(event.roomId) ?: return
                 room.movePiece(event)

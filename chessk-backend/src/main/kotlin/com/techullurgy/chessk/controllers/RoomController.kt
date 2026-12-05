@@ -1,11 +1,14 @@
 package com.techullurgy.chessk.controllers
 
+import com.techullurgy.chessk.common.models.GameRoomShared
 import com.techullurgy.chessk.common.requests.CreateRoomRequest
 import com.techullurgy.chessk.common.requests.JoinRoomRequest
 import com.techullurgy.chessk.common.responses.JoinRoomResponse
 import com.techullurgy.chessk.domain.GameServer
 import com.techullurgy.chessk.services.UserService
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
@@ -17,15 +20,16 @@ class RoomController(
     private val userService: UserService,
 ) {
     @PostMapping("/rooms/create")
-    fun createRoom(@RequestBody request: CreateRoomRequest, principal: Principal) {
+    fun createRoom(@RequestBody request: CreateRoomRequest, principal: Principal): GameRoomShared {
         val clientId = principal.name
 
         val user = userService.getUserById(clientId) ?: throw Exception("User not found")
 
-        gameServer.createRoom(
+        return gameServer.createRoom(
             name = request.name,
             description = request.description,
-            createdBy = user
+            createdBy = user,
+            timeControlMinutes = request.timeControlMinutes,
         )
     }
 
@@ -42,7 +46,7 @@ class RoomController(
         )
 
         return if(assignedColor == null) {
-            throw Exception("Cannot join to the Room")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found or full")
         } else {
             ResponseEntity.ok(
                 JoinRoomResponse(

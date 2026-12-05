@@ -6,4 +6,5 @@ import kotlinx.serialization.Serializable
 data class CreateRoomRequest(
     val name: String,
     val description: String,
+    val timeControlMinutes: Int = 10,
 )

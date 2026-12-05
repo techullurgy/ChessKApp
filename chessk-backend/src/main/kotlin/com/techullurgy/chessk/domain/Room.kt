@@ -16,6 +16,7 @@ class Room(
     val description: String,
     val createdBy: UserShared,
     coroutineDispatcher: CoroutineDispatcher,
+    val timeControlMinutes: Int = 30,
 ) {
     private val coroutineScope = CoroutineScope(coroutineDispatcher + SupervisorJob())
 
@@ -25,8 +26,8 @@ class Room(
 
     private var timerJob: Job? = null
 
-    // TODO("Change the logic, current is not correct")
-    val isActive: Boolean get() = game.isStarted
+    /** A room is active while its game is running and has not finished. */
+    val isActive: Boolean get() = game.isStarted && game.boardState.value !is GameCompletedEncodedBoardState
 
     val createdAt = Clock.System.now()
 
@@ -36,6 +37,10 @@ class Room(
         if (players.size in 0 until 2) {
             players[player.colorAssigned] = player
         }
+    }
+
+    fun playerLeft(clientId: String) {
+        // Players keep their seat so they can reconnect; nothing to tear down.
     }
 
     fun removePlayer(clientId: String) {
@@ -53,6 +58,7 @@ class Room(
     }
 
     fun playerEntered(clientId: String) {
+        if (canStart && !game.isStarted) startGame()
         coroutineScope.launch {
             sendCurrentBoardStateToPlayer(clientId)
         }

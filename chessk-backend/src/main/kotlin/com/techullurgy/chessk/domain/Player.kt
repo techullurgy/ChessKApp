@@ -11,8 +11,9 @@ import kotlin.time.Duration.Companion.minutes
 class Player internal constructor(
     val user: UserShared,
     val colorAssigned: PieceColorShared,
+    timeControl: Duration = 30.minutes,
 ) {
-    var timeLeft: Duration = 30.minutes
+    var timeLeft: Duration = timeControl
 
     lateinit var messageNotifier: AtomicReference<MessageNotifier>
         internal set
