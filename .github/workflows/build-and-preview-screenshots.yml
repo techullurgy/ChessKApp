@@ -1,4 +1,4 @@
-name: CI
+name: Build & Preview Screenshots
 
 # Runs on pushes to any branch except main/master, but only when source or Gradle
 # files changed (a push that only touches docs, README, etc. does not start it).
@@ -18,11 +18,11 @@ on:
       - "**/gradle/**"
       - "gradle-wrapper-setup.sh"
       # changes to this workflow are verified by running it
-      - ".github/workflows/ci.yml"
+      - ".github/workflows/build-and-preview-screenshots.yml"
 
 # A newer push to the same branch cancels the run still in progress.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: build-and-preview-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -40,7 +40,7 @@ env:
 jobs:
   # 1) Build the Android and JVM targets of the shared module for this branch's latest commit.
   build:
-    name: Build (Android + JVM)
+    name: Build Android + JVM
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -87,7 +87,7 @@ jobs:
   # 2) Render every Compose @Preview to PNG with the Android CLI, then publish them
   #    to the "Preview Screenshots" draft release.
   previews:
-    name: Preview screenshots
+    name: Render & publish preview screenshots
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
