@@ -32,6 +32,10 @@ dependencyResolutionManagement {
             version("coroutines", sharedVersions.getProperty("coroutines"))
             version("datetime", sharedVersions.getProperty("datetime"))
         }
+        // build.gradle.kts uses common.plugins.testBalloon / common.testBalloon.framework.core
+        create("common") {
+            from(files("../gradle/common.versions.toml"))
+        }
     }
 
     repositories {
