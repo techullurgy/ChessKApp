@@ -20,6 +20,9 @@ env:
   # regenerates them from gradle/wrapper/gradle-wrapper.properties.template.
   # Must be the "-all" distribution: the template pins that archive's checksum.
   GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.7.1-all.zip
+  # Android SDK packages installed with the Android CLI (compileSdk from gradle/project.versions.toml).
+  COMPILE_SDK: "37.0"
+  BUILD_TOOLS: "36.0.0"
 
 jobs:
   # 1) Build the Android and JVM targets of the shared module for this branch's latest commit.
@@ -35,8 +38,25 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # Installs the Android SDK command-line tools and accepts licences.
-      - uses: android-actions/setup-android@v3
+      # Install the Android CLI, then use it to download the SDK packages the build needs.
+      # (`android sdk install` also records the SDK licence acceptance, so Gradle can build.)
+      - name: Install Android CLI and SDK packages
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+
+          export ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME"
+          android sdk install --sdk="$ANDROID_HOME" \
+            platform-tools \
+            "platforms/android-${COMPILE_SDK}" \
+            "build-tools/${BUILD_TOOLS}"
+
+          # Make the SDK location visible to Gradle and to later steps.
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Set up Gradle wrapper
         run: |
@@ -78,7 +98,25 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
+      # Install the Android CLI, then use it to download the SDK packages the build needs.
+      # (`android sdk install` also records the SDK licence acceptance, so Gradle can build.)
+      - name: Install Android CLI and SDK packages
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+
+          export ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME"
+          android sdk install --sdk="$ANDROID_HOME" \
+            platform-tools \
+            "platforms/android-${COMPILE_SDK}" \
+            "build-tools/${BUILD_TOOLS}"
+
+          # Make the SDK location visible to Gradle and to later steps.
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Set up Gradle wrapper
         run: |
@@ -88,12 +126,6 @@ jobs:
           chmod +x chessk-frontend/gradlew
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Install Android CLI
-        run: |
-          set -euo pipefail
-          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Render all @Preview functions to PNG
         working-directory: chessk-frontend
