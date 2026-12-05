@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.techullurgy.chesskapp.screens.game_screen.components.GameAction
+import com.techullurgy.chesskapp.screens.game_screen.components.LocalGameAction
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.sp
@@ -68,7 +70,14 @@ fun GameScreen(roomId: String, onExit: () -> Unit = {}) {
                 GameState.Loading -> ConnectingIndicator()
                 is GameState.Waiting -> WaitingForOpponent(current.roomCode, onExit)
                 is GameState.Failed -> ConnectionProblem(current.message, onExit)
-                is GameState.Data -> CompositionLocalProvider(LocalCellClick provides viewModel::onCellClick) {
+                is GameState.Data -> CompositionLocalProvider(
+                    LocalCellClick provides viewModel::onCellClick,
+                    LocalGameAction provides if (current.result == null) {
+                        GameAction("Resign", confirm = true, onClick = viewModel::resign)
+                    } else {
+                        GameAction("Leave", confirm = false, onClick = onExit)
+                    },
+                ) {
                     when (deviceType) {
                         DeviceConfigurationType.PhonePortrait -> PhonePortraitGameScreen(current)
                         DeviceConfigurationType.PhoneLandscape -> PhoneLandscapeGameScreen(current)

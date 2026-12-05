@@ -44,7 +44,7 @@ class ChessKApi(private val client: HttpClient) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpException) {
-            Result.failure(ApiException(e.message(), e))
+            Result.failure(ApiException(e.message(), e, e.status))
         } catch (e: Exception) {
             Result.failure(ApiException("Can't reach the server. Check your connection.", e))
         }
@@ -65,4 +65,4 @@ class ChessKApi(private val client: HttpClient) {
         }
 }
 
-class ApiException(override val message: String, cause: Throwable? = null) : Exception(message, cause)
+class ApiException(override val message: String, cause: Throwable? = null, val status: Int? = null) : Exception(message, cause)

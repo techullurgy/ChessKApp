@@ -40,7 +40,7 @@ Frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend 
 **Backend** (`com.techullurgy.chessk`):
 - `controllers/RoomController` — HTTP endpoints to create/join rooms.
 - `websockets/GameWebsocketHandler` — single `/game` WebSocket endpoint. Decodes `ClientToServerBaseEvent`, looks up the `Room` in `GameServer`, and dispatches. Outbound messages go through `MessageNotifier` (a flow of `clientId -> message`), which the handler collects (buffered) and writes to the matching session in its `connections` map.
-- `domain/` — the chess engine and state: `GameServer` (room registry), `Room` (players, selection/move flow, timers), `Game`/`BoardState`/`EncodedBoardState`/`GamePiece` (rules, legal-move validation, check/mate/draw, castling, en passant), `GameEndResult`.
+- `domain/` — the chess engine and state: `GameServer` (room registry), `Room` (players, selection/move flow, timers), `Game`/`BoardState`/`EncodedBoardState`/`GamePiece` (rules, legal-move validation incl. castling and en passant, check/mate/stalemate/draw, promotion, resignation), `GameEndResult`.
 - State is in-memory; there is no database.
 
 **Frontend** (`chessk-frontend/shared`, package `com.techullurgy.chesskapp`): MVVM with Navigation3 (`Navigation.kt`, `App.kt`).

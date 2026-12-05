@@ -3,6 +3,7 @@ package com.techullurgy.chesskapp.screens.start_screen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techullurgy.chesskapp.core.data.AppGraph
+import com.techullurgy.chesskapp.core.data.remote.ApiException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -44,7 +45,16 @@ class StartViewModel : ViewModel() {
             }
             request(token)
                 .onSuccess { state.value = StartUiState(); onReady(it) }
-                .onFailure { state.value = StartUiState(error = it.message) }
+                .onFailure {
+                    if (it is ApiException && it.status == 401) {
+                        // Server restarted or the token expired: sign out and ask for a fresh login.
+                        AppGraph.signOut()
+                        state.value = StartUiState(error = "Your session expired. Please log in again.")
+                        onNeedLogin()
+                    } else {
+                        state.value = StartUiState(error = it.message)
+                    }
+                }
         }
     }
 }

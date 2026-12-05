@@ -7,6 +7,7 @@ import com.techullurgy.chessk.common.events.client_to_server.ClientToServerBaseE
 import com.techullurgy.chessk.common.events.client_to_server.EnterRoomHandshake
 import com.techullurgy.chessk.common.events.client_to_server.PieceMove
 import com.techullurgy.chessk.common.events.client_to_server.ResetSelection
+import com.techullurgy.chessk.common.events.client_to_server.Resign
 import com.techullurgy.chessk.common.events.server_to_client.GameCompletedUpdate
 import com.techullurgy.chessk.common.events.server_to_client.GameCompletion
 import com.techullurgy.chessk.common.events.server_to_client.GameStarted
@@ -154,6 +155,8 @@ class GameViewModel(private val roomId: String) : ViewModel() {
             selected != null -> resetSelection()
         }
     }
+
+    fun resign() = send(Resign(roomId))
 
     private fun resetSelection() {
         send(ResetSelection(roomId))

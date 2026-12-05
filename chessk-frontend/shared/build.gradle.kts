@@ -60,6 +60,8 @@ kotlin {
         commonTest.dependencies {
             implementation(app.testBalloon.framework.core)
             implementation(app.ktor.client.cio)
+            implementation(app.ktor.client.mock)
+            implementation(app.kotlinx.coroutines.test)
         }
     }
 }

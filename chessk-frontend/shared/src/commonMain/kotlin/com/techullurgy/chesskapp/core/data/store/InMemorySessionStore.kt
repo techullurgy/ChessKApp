@@ -15,6 +15,12 @@ class InMemorySessionStore : SessionStore {
     override val clientId: Flow<String?> = client
     override val isLoggedIn: Flow<Boolean> = combine(client, access) { c, a -> c != null && a != null }
 
+    /** Non-suspending restore used at startup. */
+    fun restore(token: String, clientId: String) {
+        access.value = token
+        client.value = clientId
+    }
+
     override suspend fun accessToken(accessToken: String?) { access.value = accessToken }
     override suspend fun refreshToken(refreshToken: String?) { refresh.value = refreshToken }
     override suspend fun clientId(clientId: String?) { client.value = clientId }

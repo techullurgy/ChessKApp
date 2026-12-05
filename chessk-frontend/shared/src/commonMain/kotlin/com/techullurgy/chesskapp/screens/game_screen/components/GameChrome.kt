@@ -17,6 +17,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +58,10 @@ internal fun GameTopBar(modifier: Modifier = Modifier, compact: Boolean = false)
         verticalAlignment = Alignment.CenterVertically
     ) {
         BrandMark(iconSize = if (compact) 28.dp else 36.dp, textSizeSp = if (compact) 18 else 22)
-        LiveBadge()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LocalGameAction.current?.let { GameActionPill(it) }
+            LiveBadge()
+        }
     }
 }
 
@@ -193,4 +198,30 @@ internal fun CapturedPieces(pieces: List<UiPiece>, modifier: Modifier = Modifier
             }
         }
     }
+}
+
+
+/** What the top-bar pill does: resign while the game is running, leave once it is over. */
+internal class GameAction(val label: String, val confirm: Boolean, val onClick: () -> Unit)
+
+internal val LocalGameAction = androidx.compose.runtime.staticCompositionLocalOf<GameAction?> { null }
+
+@Composable
+private fun GameActionPill(action: GameAction) {
+    val colors = ChessKTheme.colors
+    var armed by androidx.compose.runtime.remember(action.label) { androidx.compose.runtime.mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    androidx.compose.material3.Text(
+        text = if (armed) "Tap again to ${action.label.lowercase()}" else action.label,
+        style = ChessKTheme.typography.captionBold,
+        color = if (armed) androidx.compose.ui.graphics.Color.White else colors.textPrimary,
+        modifier = Modifier
+            .clip(shape)
+            .background(if (armed) colors.danger else colors.surface, shape)
+            .border(1.dp, colors.surfaceStroke, shape)
+            .clickable {
+                if (action.confirm && !armed) armed = true else action.onClick()
+            }
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    )
 }
