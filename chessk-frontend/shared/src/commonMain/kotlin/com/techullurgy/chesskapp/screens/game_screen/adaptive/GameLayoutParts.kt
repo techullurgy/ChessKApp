@@ -27,6 +27,7 @@ internal fun GameBoard(state: GameState.Data, modifier: Modifier = Modifier) {
         board = state.board,
         turn = state.turn,
         kingCheckIndices = state.kingCheckIndices,
+        lastMove = state.lastMove,
         onCellClick = LocalCellClick.current,
         modifier = modifier.then(SquareModifier())
     )

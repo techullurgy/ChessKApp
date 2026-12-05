@@ -21,6 +21,8 @@ sealed interface GameState {
         val opponentTime: Long,
         /** Set once the game is over, e.g. "You won on time". */
         val result: String? = null,
+        /** The latest move as (from, to) board indices, if any. */
+        val lastMove: Pair<Int, Int>? = null,
     ): GameState {
         val isYourTurn = turn is UiTurn.YourTurn
 

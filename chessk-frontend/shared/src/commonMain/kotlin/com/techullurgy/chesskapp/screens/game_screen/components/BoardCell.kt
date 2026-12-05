@@ -1,6 +1,9 @@
 package com.techullurgy.chesskapp.screens.game_screen.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -23,6 +26,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,9 +58,24 @@ internal fun BoardCell(
     piece: UiPiece?,
     cellState: CellState,
     modifier: Modifier = Modifier,
+    /** When this square is the destination of the latest move: (dx, dy) in squares from where the piece came. */
+    slideFrom: Pair<Int, Int>? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = ChessKTheme.colors
+
+    // 0 = piece still at its origin square, 1 = arrived. Re-runs for every new move that lands here.
+    val slide = remember { Animatable(1f) }
+    val inspecting = LocalInspectionMode.current
+    LaunchedEffect(slideFrom, piece) {
+        if (slideFrom != null && !inspecting) {
+            slide.snapTo(0f)
+            slide.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+        } else {
+            slide.snapTo(1f)
+        }
+    }
+    val sliding = slideFrom != null && slide.value < 1f
 
     val overlay by animateColorAsState(
         targetValue = when (cellState) {
@@ -79,6 +100,8 @@ internal fun BoardCell(
 
     Box(
         modifier = modifier
+            // Keep the travelling piece above its neighbours while it slides.
+            .zIndex(if (sliding) 1f else 0f)
             .background(cellColor)
             .background(overlay)
             .then(
@@ -105,10 +128,17 @@ internal fun BoardCell(
         AnimatedContent(
             targetState = piece,
             transitionSpec = {
+                if (slideFrom != null) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
                 (fadeIn(tween(160)) + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), initialScale = 0.4f)) togetherWith
                         (fadeOut(tween(120)) + scaleOut(targetScale = 0.6f))
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                if (slideFrom != null) {
+                    val remaining = 1f - slide.value
+                    translationX = slideFrom.first * size.width * remaining
+                    translationY = slideFrom.second * size.height * remaining
+                }
+            },
             contentAlignment = Alignment.Center,
             label = "piece"
         ) { current ->

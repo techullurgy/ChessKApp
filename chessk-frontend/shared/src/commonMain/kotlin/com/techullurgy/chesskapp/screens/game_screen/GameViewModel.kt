@@ -132,6 +132,7 @@ class GameViewModel(private val roomId: String) : ViewModel() {
             yourTime = if (color == PieceColorShared.White) whiteMillis else blackMillis,
             opponentTime = if (color == PieceColorShared.White) blackMillis else whiteMillis,
             result = completed?.resultText(color),
+            lastMove = update.lastMove?.let { mirror(it.from) to mirror(it.to) },
         )
     }
 

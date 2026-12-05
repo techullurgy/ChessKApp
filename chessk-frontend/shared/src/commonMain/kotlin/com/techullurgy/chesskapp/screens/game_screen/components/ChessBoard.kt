@@ -23,6 +23,8 @@ fun ChessBoard(
     turn: UiTurn,
     kingCheckIndices: List<Int>,
     modifier: Modifier = Modifier,
+    /** The latest move as (from, to) board indices; the moved piece slides between them. */
+    lastMove: Pair<Int, Int>? = null,
     onCellClick: ((index: Int) -> Unit)? = null,
 ) {
     val colors = ChessKTheme.colors
@@ -47,6 +49,9 @@ fun ChessBoard(
                 cellColor = if (isDark) colors.boardBlackColor else colors.boardWhiteColor,
                 piece = board.pieces[row][col],
                 cellState = provideCellState(index, turn, kingCheckIndices),
+                slideFrom = lastMove?.takeIf { it.second == index }?.let { (from, to) ->
+                    (from % BOARD_SIZE_COUNT - to % BOARD_SIZE_COUNT) to (from / BOARD_SIZE_COUNT - to / BOARD_SIZE_COUNT)
+                },
                 onClick = onCellClick?.let { click -> { click(index) } }
             )
         }
