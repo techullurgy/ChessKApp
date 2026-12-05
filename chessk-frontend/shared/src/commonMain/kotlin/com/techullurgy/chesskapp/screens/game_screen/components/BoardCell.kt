@@ -1,128 +1,154 @@
-@file:OptIn(ExperimentalFoundationStyleApi::class)
-
 package com.techullurgy.chesskapp.screens.game_screen.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
-import androidx.compose.foundation.style.MutableStyleState
-import androidx.compose.foundation.style.Style
-import androidx.compose.foundation.style.StyleScope
-import androidx.compose.foundation.style.StyleStateKey
-import androidx.compose.foundation.style.styleable
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.techullurgy.chesskapp.core.theme.ChessKTheme
 import com.techullurgy.chesskapp.screens.game_screen.models.UiPiece
-import com.techullurgy.chesskapp.core.theme.colors
 import org.jetbrains.compose.resources.painterResource
 
+internal enum class CellState {
+    Normal, Selected, InCheck, AvailableMove, LastMove
+}
+
+/**
+ * A single square. Highlights cross-fade, available moves pop in as dots (or capture
+ * rings when the square is occupied), a king in check pulses red and pieces spring in.
+ */
 @Composable
 internal fun BoardCell(
     cellColor: Color,
     piece: UiPiece?,
     cellState: CellState,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
-    CompositionLocalProvider(LocalCellColor provides cellColor) {
-        val styleState = remember { MutableStyleState(null) }
-        styleState.cellState = cellState
+    val colors = ChessKTheme.colors
 
-        Box(
-            modifier = Modifier
-                .styleable(styleState, cellStyle),
-            contentAlignment = Alignment.Center
-        ) {
-            piece?.let {
-                // Shadow Layer
-                Icon(
-                    painter = painterResource(it.icon),
+    val overlay by animateColorAsState(
+        targetValue = when (cellState) {
+            CellState.Selected -> colors.cellSelectedColor.copy(alpha = 0.75f)
+            CellState.LastMove -> colors.cellLastMoveColor.copy(alpha = 0.45f)
+            CellState.InCheck -> Color.Transparent
+            else -> Color.Transparent
+        },
+        animationSpec = tween(220),
+        label = "cellOverlay"
+    )
+
+    // Pulsing red radial glow while in check
+    val pulse by rememberInfiniteTransition(label = "checkPulse").animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "checkAlpha"
+    )
+
+    val interaction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .background(cellColor)
+            .background(overlay)
+            .then(
+                if (cellState == CellState.InCheck) Modifier.drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(colors.cellInCheckColor.copy(alpha = pulse), Color.Transparent),
+                            center = center,
+                            radius = size.maxDimension * 0.75f
+                        )
+                    )
+                } else Modifier
+            )
+            .then(
+                if (onClick != null) Modifier.clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick
+                ) else Modifier
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        // Piece: springs in whenever the piece on this square changes
+        AnimatedContent(
+            targetState = piece,
+            transitionSpec = {
+                (fadeIn(tween(160)) + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), initialScale = 0.4f)) togetherWith
+                        (fadeOut(tween(120)) + scaleOut(targetScale = 0.6f))
+            },
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+            label = "piece"
+        ) { current ->
+            if (current != null) {
+                Image(
+                    painter = painterResource(current.icon),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
-                        .offset(3.dp, 3.dp)
-                        .blur(6.dp)
-                        .alpha(0.4f)
+                        .padding(4.dp)
                 )
-                // Main Icon
-                Image(
-                    painter = painterResource(it.icon),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } ?: Spacer(Modifier.fillMaxSize())
+            } else {
+                Box(Modifier.fillMaxSize())
+            }
         }
-    }
-}
 
-private val LocalCellColor = compositionLocalOf<Color> { error("No Value for LocalCellColor") }
-
-
-internal enum class CellState {
-    Normal, Selected, InCheck, AvailableMove
-}
-
-@OptIn(ExperimentalFoundationStyleApi::class)
-private val cellStateKey = StyleStateKey(CellState.Normal)
-
-@OptIn(ExperimentalFoundationStyleApi::class)
-private fun StyleScope.cellSelected(value: Style) {
-    state(
-        key = cellStateKey,
-        value = value,
-        active = { key, state -> state[key] == CellState.Selected }
-    )
-}
-
-@OptIn(ExperimentalFoundationStyleApi::class)
-private fun StyleScope.cellInCheck(value: Style) {
-    state(
-        key = cellStateKey,
-        value = value,
-        active = { key, state -> state[key] == CellState.InCheck }
-    )
-}
-
-@OptIn(ExperimentalFoundationStyleApi::class)
-private fun StyleScope.cellAvailableMove(value: Style) {
-    state(
-        key = cellStateKey,
-        value = value,
-        active = { key, state -> state[key] == CellState.AvailableMove }
-    )
-}
-
-@OptIn(ExperimentalFoundationStyleApi::class)
-private var MutableStyleState.cellState: CellState
-    get() = this[cellStateKey]
-    set(value) { this[cellStateKey] = value }
-
-@OptIn(ExperimentalFoundationStyleApi::class)
-private val cellStyle = Style {
-    background(LocalCellColor.currentValue)
-    border(1.dp, colors.boardBorderColor)
-    contentPadding(4.dp)
-
-    cellSelected {
-        background(colors.cellSelectedColor)
-    }
-    cellAvailableMove {
-        background(colors.cellAvailableColor)
-    }
-    cellInCheck {
-        background(colors.cellInCheckColor)
+        // Available-move marker: dot on empty squares, ring on capturable pieces
+        val showMarker = cellState == CellState.AvailableMove
+        val markerScale by animateFloatAsState(
+            targetValue = if (showMarker) 1f else 0f,
+            animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow),
+            label = "markerScale"
+        )
+        if (markerScale > 0.01f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { scaleX = markerScale; scaleY = markerScale; alpha = markerScale.coerceIn(0f, 1f) }
+                    .drawBehind {
+                        if (piece == null) {
+                            drawCircle(colors.cellAvailableColor.copy(alpha = 0.85f), radius = size.minDimension * 0.17f, center = Offset(size.width / 2, size.height / 2))
+                        } else {
+                            drawCircle(
+                                colors.cellAvailableColor.copy(alpha = 0.9f),
+                                radius = size.minDimension * 0.46f,
+                                style = Stroke(size.minDimension * 0.08f)
+                            )
+                        }
+                    }
+            )
+        }
     }
 }

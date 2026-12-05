@@ -9,8 +9,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.techullurgy.chesskapp.core.theme.ChessKTheme
 
@@ -26,13 +25,14 @@ fun AppTextField(
     val decorator = AppTextFieldDecorator(
         shouldShowPlaceholder = !isFocused && state.text.isEmpty(),
         placeholderText = placeholderText,
-        containerColor = Color.White,
+        isFocused = isFocused,
         shape = RoundedCornerShape(20.dp)
     )
 
     BasicTextField(
         state = state,
-        textStyle = ChessKTheme.LocalChessKTheme.current.typography.titleSemiBold,
+        textStyle = ChessKTheme.typography.titleSemiBold.copy(color = ChessKTheme.colors.textPrimary),
+        cursorBrush = SolidColor(ChessKTheme.colors.accent),
         lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = interactionSource,
         decorator = decorator,

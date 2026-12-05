@@ -1,9 +1,15 @@
 package com.techullurgy.chesskapp.screens.game_screen.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Grid
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.dp
 import com.techullurgy.chesskapp.core.theme.ChessKTheme
 import com.techullurgy.chesskapp.screens.game_screen.models.UiBoard
 import com.techullurgy.chesskapp.screens.game_screen.models.UiTurn
@@ -16,39 +22,32 @@ fun ChessBoard(
     board: UiBoard,
     turn: UiTurn,
     kingCheckIndices: List<Int>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCellClick: ((index: Int) -> Unit)? = null,
 ) {
-    val blackColor = ChessKTheme.LocalChessKTheme.current.colors.boardBlackColor
-    val whiteColor = ChessKTheme.LocalChessKTheme.current.colors.boardWhiteColor
+    val colors = ChessKTheme.colors
+    val frameShape = RoundedCornerShape(18.dp)
 
     Grid(
         config = {
-            repeat(BOARD_SIZE_COUNT) {
-                row(1f / BOARD_SIZE_COUNT)
-            }
-            repeat(BOARD_SIZE_COUNT) {
-                column(1f / BOARD_SIZE_COUNT)
-            }
+            repeat(BOARD_SIZE_COUNT) { row(1f / BOARD_SIZE_COUNT) }
+            repeat(BOARD_SIZE_COUNT) { column(1f / BOARD_SIZE_COUNT) }
         },
         modifier = modifier
+            .shadow(28.dp, frameShape, ambientColor = colors.accentAlt, spotColor = colors.accentAlt)
+            .clip(frameShape)
+            .border(2.dp, colors.boardBorderColor, frameShape)
     ) {
-        (0 until BOARD_SIZE_COUNT*BOARD_SIZE_COUNT).forEach { index ->
+        (0 until BOARD_SIZE_COUNT * BOARD_SIZE_COUNT).forEach { index ->
             val row = index / BOARD_SIZE_COUNT
             val col = index % BOARD_SIZE_COUNT
-            val currentColor = if(row % 2 == 0) {
-                if(col % 2 == 0) blackColor else whiteColor
-            } else {
-                if(col % 2 == 0) whiteColor else blackColor
-            }
-
-            val piece = board.pieces[row][col]
-
-            val cellState = provideCellState(index, turn, kingCheckIndices)
+            val isDark = (row + col) % 2 == 0
 
             BoardCell(
-                cellColor = currentColor,
-                piece = piece,
-                cellState = cellState
+                cellColor = if (isDark) colors.boardBlackColor else colors.boardWhiteColor,
+                piece = board.pieces[row][col],
+                cellState = provideCellState(index, turn, kingCheckIndices),
+                onClick = onCellClick?.let { click -> { click(index) } }
             )
         }
     }
@@ -59,27 +58,14 @@ private fun provideCellState(
     turn: UiTurn,
     kingCheckIndices: List<Int>,
 ): CellState {
-    var cellState = CellState.Normal
+    if (kingCheckIndices.contains(index)) return CellState.InCheck
 
-    when {
-        turn is UiTurn.YourTurn -> {
-            if(turn.availableMoves.isNotEmpty()) {
-                if(turn.availableMoves.contains(index)) {
-                    cellState = CellState.AvailableMove
-                }
-            }
-
-            if(turn.selectedIndex != null) {
-                if(index == turn.selectedIndex) {
-                    cellState = CellState.Selected
-                }
-            }
-        }
+    if (turn is UiTurn.YourTurn) {
+        if (turn.selectedIndex == index) return CellState.Selected
+        if (turn.availableMoves.contains(index)) return CellState.AvailableMove
+        val last = turn.lastOpponentMove
+        if (last != null && (last.first == index || last.second == index)) return CellState.LastMove
     }
 
-    if(kingCheckIndices.contains(index)) {
-        cellState = CellState.InCheck
-    }
-
-    return cellState
+    return CellState.Normal
 }
