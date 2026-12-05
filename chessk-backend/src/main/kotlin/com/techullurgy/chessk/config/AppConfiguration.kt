@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration
 
 @Configuration
 class AppConfiguration {
-    @Bean
+    @Bean(destroyMethod = "")
     fun coroutineDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
     @Bean
