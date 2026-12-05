@@ -50,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techullurgy.chesskapp.components.AppButton
@@ -66,7 +65,6 @@ import com.techullurgy.chesskapp.screens.game_screen.adaptive.LocalDeviceType
 
 private val timeControls = listOf(3, 5, 10, 15)
 
-@Preview
 @Composable
 fun StartScreen(
     onCreateRoom: (minutes: Int) -> Unit = {},

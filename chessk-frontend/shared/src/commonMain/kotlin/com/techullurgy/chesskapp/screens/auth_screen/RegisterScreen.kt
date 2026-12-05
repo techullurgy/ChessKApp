@@ -28,15 +28,30 @@ fun RegisterScreen(
 ) {
     val viewModel = viewModel { RegisterViewModel() }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    RegisterContent(
+        state = state,
+        onAvatarChanged = { viewModel.uiAction(RegisterAction.UiAction.OnAvatarChanged(it)) },
+        onRegistered = onRegistered,
+        onLoginClick = onLoginClick
+    )
+}
+
+/** Stateless body of the register screen (also used by previews). */
+@Composable
+internal fun RegisterContent(
+    state: RegisterUiState,
+    onAvatarChanged: (String) -> Unit,
+    onRegistered: () -> Unit,
+    onLoginClick: () -> Unit,
+) {
     val colors = ChessKTheme.colors
 
     AuthScaffold(
         headline = "Join the\ngame.",
         subtitle = "Pick an avatar, claim a name and play in real time."
     ) {
-        AvatarPicker("Choose your avatar", state.selectedAvatar) { avatar ->
-            viewModel.uiAction(RegisterAction.UiAction.OnAvatarChanged(avatar))
-        }
+        AvatarPicker("Choose your avatar", state.selectedAvatar, onAvatarChanged)
 
         AppTextField(state = state.username, placeholderText = "Username")
         AppSecureTextField(state = state.password, placeholderText = "Password")

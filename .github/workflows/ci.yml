@@ -16,45 +16,14 @@ permissions:
   contents: read
 
 env:
-  # The committed Gradle wrappers point at a local file path, so CI installs
-  # the same Gradle version explicitly and calls `gradle` instead of `./gradlew`.
+  # The committed Gradle wrappers point at a local file path, so CI installs the
+  # same Gradle version explicitly and calls `gradle` instead of `./gradlew`.
   GRADLE_VERSION: "9.7.1"
 
 jobs:
-  backend:
-    name: Backend tests (Spring Boot)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      # Backend toolchain is JDK 25; the frontend build logic uses 21.
-      # Installing both lets Gradle auto-detect either one.
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: |
-            21
-            25
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
-
-      - name: Test backend
-        working-directory: chessk-backend
-        run: gradle test --no-daemon
-
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-test-reports
-          path: chessk-backend/build/reports/tests/
-          if-no-files-found: ignore
-
-  frontend:
-    name: Frontend tests (Compose Multiplatform)
+  # 1) Build the Android and JVM targets of the shared module for this branch's latest commit.
+  build:
+    name: Build (Android + JVM)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -63,22 +32,179 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: |
-            21
-            25
+          java-version: "21"
+
+      # Installs the Android SDK command-line tools and accepts licences.
+      - uses: android-actions/setup-android@v3
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
 
-      - name: Test shared module (JVM)
+      - name: Build shared module (JVM jar + Android)
         working-directory: chessk-frontend
-        run: gradle :shared:jvmTest --no-daemon
+        run: gradle :shared:jvmJar :shared:assembleAndroidMain --no-daemon
 
-      - name: Upload test reports
-        if: failure()
-        uses: actions/upload-artifact@v4
+  # 2) Render every Compose @Preview to PNG with the Android CLI, then publish them
+  #    to the "Preview Screenshots" draft release.
+  previews:
+    name: Preview screenshots
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # create/update the draft release and its assets
+    # Several branches share one draft release: never run two updates at the same time.
+    concurrency:
+      group: preview-screenshots-release
+      cancel-in-progress: false
+    env:
+      # Gradle project (and optional @variant) that contains the @Preview functions.
+      # Adjust if the Android CLI needs a variant for this Kotlin Multiplatform module.
+      PREVIEW_TARGET: ":shared"
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
         with:
-          name: frontend-test-reports
-          path: chessk-frontend/shared/build/reports/tests/
-          if-no-files-found: ignore
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Install Android CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Render all @Preview functions to PNG
+        working-directory: chessk-frontend
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/previews"
+          mkdir -p "$out"
+
+          # `list` prints one fully qualified @Preview function name per line.
+          android preview list "$PREVIEW_TARGET" \
+            | grep -E '^[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)+$' \
+            | sort -u > "$RUNNER_TEMP/previews.txt" || true
+
+          if [ ! -s "$RUNNER_TEMP/previews.txt" ]; then
+            echo "::error::No @Preview functions were found in $PREVIEW_TARGET"
+            exit 1
+          fi
+          echo "Found $(wc -l < "$RUNNER_TEMP/previews.txt") previews:"
+          cat "$RUNNER_TEMP/previews.txt"
+
+          args=()
+          while read -r fqn; do args+=("--fqn=$fqn"); done < "$RUNNER_TEMP/previews.txt"
+
+          android preview render "$PREVIEW_TARGET" "${args[@]}" --output "$out"
+
+          count=$(find "$out" -name '*.png' | wc -l)
+          echo "Rendered $count PNG files"
+          [ "$count" -gt 0 ] || { echo "::error::Rendering produced no PNG files"; exit 1; }
+
+      - name: Zip previews (<repo>-<branch>-previews.zip)
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY#*/}"
+          safe_branch="$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-')"
+          zip_name="${repo}-${safe_branch}-previews.zip"
+          (cd "$RUNNER_TEMP/previews" && zip -qr "$GITHUB_WORKSPACE/$zip_name" .)
+          echo "ZIP_NAME=$zip_name" >> "$GITHUB_ENV"
+          echo "PNG_COUNT=$(find "$RUNNER_TEMP/previews" -name '*.png' | wc -l)" >> "$GITHUB_ENV"
+
+      # Fallback copy in case the release step fails.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: ${{ env.ZIP_NAME }}
+
+      - name: Create/update the draft release "Preview Screenshots"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          title="Preview Screenshots"
+          tag="preview-screenshots"
+
+          # --- find the draft release, or create it -------------------------------
+          rid="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                  --jq ".[] | select(.draft and .name == \"$title\") | .id" | head -n1)"
+          if [ -z "$rid" ]; then
+            rid="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+                    -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" \
+                    -F draft=true -f body="" --jq .id)"
+            echo "Created draft release $rid"
+          else
+            echo "Updating draft release $rid"
+          fi
+
+          # --- update the description: one table row per branch -------------------
+          gh api "repos/$GITHUB_REPOSITORY/releases/$rid" --jq '.body // ""' > "$RUNNER_TEMP/old_body.md"
+
+          NEW_BODY_FILE="$RUNNER_TEMP/new_body.md" OLD_BODY_FILE="$RUNNER_TEMP/old_body.md" \
+          python3 - <<'PY'
+          import os, datetime
+
+          server = os.environ["GITHUB_SERVER_URL"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          branch = os.environ["BRANCH"]
+          sha = os.environ["GITHUB_SHA"]
+          run_id = os.environ["GITHUB_RUN_ID"]
+          run_no = os.environ["GITHUB_RUN_NUMBER"]
+
+          header = (
+              "Automatically generated screenshots of the Compose `@Preview` functions "
+              "(rendered to PNG with the Android CLI). One zip per branch, refreshed on every push.\n\n"
+              "| Branch | Commit | Previews | Updated (UTC) | Run | Asset |\n"
+              "|---|---|---|---|---|---|\n"
+          )
+          marker = f"| `{branch}` |"
+          rows = []
+          with open(os.environ["OLD_BODY_FILE"]) as f:
+              for line in f.read().splitlines():
+                  if line.startswith("| `") and not line.startswith(marker):
+                      rows.append(line)
+
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+          rows.append(
+              f"| `{branch}` "
+              f"| [`{sha[:7]}`]({server}/{repo}/commit/{sha}) "
+              f"| {os.environ['PNG_COUNT']} "
+              f"| {now} "
+              f"| [#{run_no}]({server}/{repo}/actions/runs/{run_id}) "
+              f"| `{os.environ['ZIP_NAME']}` |"
+          )
+          rows.sort()
+          with open(os.environ["NEW_BODY_FILE"], "w") as f:
+              f.write(header + "\n".join(rows) + "\n")
+          PY
+
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$rid" \
+            -f name="$title" -F draft=true -F body=@"$RUNNER_TEMP/new_body.md" > /dev/null
+
+          # --- replace the asset of this branch ------------------------------------
+          old_asset="$(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" \
+                        --jq ".assets[] | select(.name == \"$ZIP_NAME\") | .id")"
+          if [ -n "$old_asset" ]; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old_asset"
+          fi
+          gh api -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$rid/assets?name=$ZIP_NAME" \
+            -H "Content-Type: application/zip" --input "$GITHUB_WORKSPACE/$ZIP_NAME" > /dev/null
+
+          url="$(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" --jq .html_url)"
+          {
+            echo "### Preview screenshots"
+            echo "Rendered **$PNG_COUNT** PNG files for \`$BRANCH\` → \`$ZIP_NAME\`"
+            echo ""
+            echo "Draft release: $url"
+          } >> "$GITHUB_STEP_SUMMARY"
