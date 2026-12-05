@@ -67,6 +67,10 @@ class GameWebsocketHandler(
                 val room = gameServer.getRoomById(event.roomId) ?: return
                 room.movePiece(event)
             }
+            is Resign -> {
+                val room = gameServer.getRoomById(event.roomId) ?: return
+                room.resign(session.principal!!.name)
+            }
             is ResetSelection -> {
                 val room = gameServer.getRoomById(roomId = event.roomId) ?: return
                 room.resetSelection()

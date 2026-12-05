@@ -153,3 +153,94 @@ class GameEngineTest {
         assertTrue(game.cellSelectedForMove(sq('e', 2)).isEmpty())
     }
 }
+
+class GameSpecialMovesTest {
+    private val job = Job()
+    private val scope = CoroutineScope(job + Dispatchers.Unconfined)
+
+    @AfterEach
+    fun tearDown() = job.cancel()
+
+    private fun sq(file: Char, rank: Int) = (rank - 1) * 8 + (file - 'a')
+
+    private fun newGame(vararg pieces: GamePiece): Game {
+        val board = MutableList<GamePiece?>(64) { null }
+        pieces.forEach {
+            val i = when (it) {
+                is GameKing -> it.index; is GameQueen -> it.index; is GameRook -> it.index
+                is GameBishop -> it.index; is GameKnight -> it.index; is GamePawn -> it.index
+            }
+            board[i] = it
+        }
+        return Game("r", scope, board).also { g -> scope.launch { g.boardState.collect { } } }
+    }
+
+    private fun Game.play(from: Int, to: Int): Boolean { cellSelectedForMove(from); return move(to) }
+
+    private val white = PieceColorShared.White
+    private val black = PieceColorShared.Black
+
+    @Test
+    fun kingsideCastlingMovesTheRook() {
+        val game = newGame(
+            GameKing(sq('e', 1), white), GameRook(sq('h', 1), white), GameKing(sq('e', 8), black),
+        )
+        assertTrue(sq('g', 1) in game.cellSelectedForMove(sq('e', 1)))
+        assertTrue(game.move(sq('g', 1)))
+        val board = game.boardState.value.board
+        assertEquals(com.techullurgy.chessk.common.models.King(white), board[sq('g', 1)])
+        assertEquals(com.techullurgy.chessk.common.models.Rook(white), board[sq('f', 1)])
+        assertNull(board[sq('h', 1)])
+    }
+
+    @Test
+    fun queensideCastlingIsAvailableWhenPathIsClear() {
+        val game = newGame(
+            GameKing(sq('e', 1), white), GameRook(sq('a', 1), white), GameKing(sq('e', 8), black),
+        )
+        assertTrue(sq('c', 1) in game.cellSelectedForMove(sq('e', 1)))
+    }
+
+    @Test
+    fun cannotCastleThroughAttackedSquareOrAfterTheRookMoved() {
+        val attacked = newGame(
+            GameKing(sq('e', 1), white), GameRook(sq('h', 1), white),
+            GameRook(sq('f', 8), black), GameKing(sq('a', 8), black),
+        )
+        assertFalse(sq('g', 1) in attacked.cellSelectedForMove(sq('e', 1)))
+
+        val moved = newGame(
+            GameKing(sq('e', 1), white), GameRook(sq('h', 1), white), GameKing(sq('e', 8), black),
+        )
+        assertTrue(moved.play(sq('h', 1), sq('h', 2)))
+        assertTrue(moved.play(sq('e', 8), sq('e', 7)))
+        assertTrue(moved.play(sq('h', 2), sq('h', 1)))
+        assertTrue(moved.play(sq('e', 7), sq('e', 8)))
+        assertFalse(sq('g', 1) in moved.cellSelectedForMove(sq('e', 1)))
+    }
+
+    @Test
+    fun enPassantOnlyRightAfterTheDoubleStep() {
+        val game = newGame(
+            GameKing(sq('a', 1), white), GamePawn(sq('e', 5), white, isFirstMoveDone = true),
+            GameKing(sq('h', 8), black), GamePawn(sq('d', 7), black),
+        )
+        assertTrue(game.play(sq('a', 1), sq('a', 2))) // white moves; black now double-steps
+        assertTrue(game.play(sq('d', 7), sq('d', 5)))
+        assertTrue(sq('d', 6) in game.cellSelectedForMove(sq('e', 5)))
+        assertTrue(game.move(sq('d', 6)))
+        val board = game.boardState.value.board
+        assertNull(board[sq('d', 5)], "captured pawn is removed")
+        assertEquals(com.techullurgy.chessk.common.models.Pawn(white), board[sq('d', 6)])
+    }
+
+    @Test
+    fun resigningEndsTheGameInFavourOfTheOpponent() {
+        val game = newGame(GameKing(sq('e', 1), white), GameRook(sq('a', 1), white), GameKing(sq('e', 8), black))
+        game.resign(white)
+        val state = game.boardState.value
+        assertIs<GameCompletedEncodedBoardState>(state)
+        assertEquals(black, state.by)
+        assertFalse(game.play(sq('a', 1), sq('a', 2)), "no moves after the game is over")
+    }
+}

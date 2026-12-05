@@ -16,5 +16,6 @@ object BaseEventConstants {
         const val TYPE_PIECE_MOVE = "TYPE_PIECE_MOVE"
         const val TYPE_RESET_SELECTION = "TYPE_RESET_SELECTION"
         const val TYPE_DISCONNECT = "TYPE_DISCONNECT"
+        const val TYPE_RESIGN = "TYPE_RESIGN"
     }
 }

@@ -98,6 +98,11 @@ class Room(
         runTimer()
     }
 
+    fun resign(clientId: String) {
+        val color = players.entries.find { it.value.user.userId == clientId }?.key ?: return
+        game.resign(color)
+    }
+
     fun resetSelection() {
         game.resetSelection()
         coroutineScope.launch {
@@ -128,7 +133,7 @@ class Room(
             val activePlayer = players.values.find { it.colorAssigned == game.currentPlayerColor } ?: return@launch
             val inactivePlayer = players.values.find { it.colorAssigned != game.currentPlayerColor } ?: return@launch
 
-            while(currentCoroutineContext().isActive && game.isStarted) {
+            while(currentCoroutineContext().isActive && game.isStarted && !game.isOver) {
                 activePlayer.timeLeft -= 1.seconds
 
                 val timerUpdate = TimerUpdate(
