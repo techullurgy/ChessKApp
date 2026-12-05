@@ -81,3 +81,13 @@ sealed interface UiPiece {
         }
     }
 }
+
+/** Conventional material value, used to order captured pieces and show who is ahead. */
+val UiPiece.pointValue: Int
+    get() = when (this) {
+        is UiPiece.Sepoy -> 1
+        is UiPiece.Knight, is UiPiece.Bishop -> 3
+        is UiPiece.Rook -> 5
+        is UiPiece.Queen -> 9
+        is UiPiece.King -> 0
+    }

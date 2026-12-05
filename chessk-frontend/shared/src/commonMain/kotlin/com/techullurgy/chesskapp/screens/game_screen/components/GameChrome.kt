@@ -175,32 +175,6 @@ private fun ThinkingDots(color: androidx.compose.ui.graphics.Color) {
     }
 }
 
-/** Overlapping tray of captured pieces; new captures pop in. */
-@Composable
-internal fun CapturedPieces(pieces: List<UiPiece>, modifier: Modifier = Modifier) {
-    val colors = ChessKTheme.colors
-    GlassCard(modifier = modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp).animateContentSize()) {
-            Text("Captured", style = ChessKTheme.typography.captionSemiBold, color = colors.textSecondary)
-            Spacer(Modifier.size(8.dp))
-            if (pieces.isEmpty()) {
-                Text("No captures yet", style = ChessKTheme.typography.caption, color = colors.textSecondary.copy(alpha = 0.6f))
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
-                    itemsIndexed(pieces) { _, piece ->
-                        Image(
-                            painter = painterResource(piece.icon),
-                            contentDescription = null,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
 /** What the top-bar pill does: resign while the game is running, leave once it is over. */
 internal class GameAction(val label: String, val confirm: Boolean, val onClick: () -> Unit)
 

@@ -27,7 +27,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.techullurgy.chesskapp.screens.game_screen.models.UiPiece
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +62,10 @@ internal fun PlayerCard(
     isYou: Boolean,
     modifier: Modifier = Modifier,
     avatarSize: Dp = 56.dp,
+    /** Pieces this player has captured, shown under their name; updates as the game progresses. */
+    captured: List<UiPiece> = emptyList(),
+    /** This player's material lead in points; shown as "+N" when positive. */
+    materialLead: Int = 0,
 ) {
     val colors = ChessKTheme.colors
     val glow by animateColorAsState(colors.accent, tween(400), label = "cardGlow")
@@ -74,7 +83,7 @@ internal fun PlayerCard(
 
             Spacer(Modifier.width(14.dp))
 
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).animateContentSize()) {
                 Text(
                     text = participant.name,
                     style = ChessKTheme.typography.titleBold,
@@ -91,6 +100,10 @@ internal fun PlayerCard(
                     color = colors.textSecondary,
                     maxLines = 1
                 )
+                if (captured.isNotEmpty()) {
+                    Spacer(Modifier.size(6.dp))
+                    CapturedTray(captured, materialLead)
+                }
             }
 
             Spacer(Modifier.width(10.dp))
@@ -220,4 +233,48 @@ private fun RollingChar(ch: Char, color: Color) {
             color = color
         )
     }
+}
+
+
+/** Overlapping row of captured pieces; each new capture pops in. */
+@Composable
+private fun CapturedTray(pieces: List<UiPiece>, lead: Int) {
+    val colors = ChessKTheme.colors
+    // Stable keys (type + nth occurrence) so only genuinely new captures animate.
+    val seen = mutableMapOf<UiPiece, Int>()
+    val keyed = pieces.map { piece -> piece to "${piece::class.simpleName}-${piece.color}-${seen.merge(piece, 1, Int::plus)}" }
+
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clipToBounds()) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-9).dp)) {
+            keyed.forEach { (piece, key) ->
+                androidx.compose.runtime.key(key) { PoppingPiece(piece) }
+            }
+        }
+        if (lead > 0) {
+            Spacer(Modifier.width(8.dp))
+            Text("+$lead", style = ChessKTheme.typography.captionBold, color = colors.success)
+        }
+    }
+}
+
+@Composable
+private fun PoppingPiece(piece: UiPiece) {
+    val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
+    val scale = remember { androidx.compose.animation.core.Animatable(if (inspecting) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!inspecting) scale.animateTo(
+            1f,
+            androidx.compose.animation.core.spring(
+                androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                androidx.compose.animation.core.Spring.StiffnessMedium
+            )
+        )
+    }
+    androidx.compose.foundation.Image(
+        painter = org.jetbrains.compose.resources.painterResource(piece.icon),
+        contentDescription = null,
+        modifier = Modifier
+            .size(22.dp)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value; alpha = scale.value.coerceIn(0f, 1f) }
+    )
 }

@@ -24,6 +24,7 @@ import com.techullurgy.chesskapp.screens.game_screen.models.GameState
 import com.techullurgy.chesskapp.screens.game_screen.models.Initial
 import com.techullurgy.chesskapp.screens.game_screen.models.UiBoard
 import com.techullurgy.chesskapp.screens.game_screen.models.UiParticipant
+import com.techullurgy.chesskapp.screens.game_screen.models.UiPiece
 import com.techullurgy.chesskapp.screens.game_screen.models.UiPieceColor
 import com.techullurgy.chesskapp.screens.game_screen.models.UiTurn
 import com.techullurgy.chesskapp.screens.start_screen.StartScreen
@@ -56,7 +57,12 @@ private fun sampleGame(
 ) = GameState.Data(
     you = UiParticipant("Irsath", UiPieceColor.White),
     other = UiParticipant("Riyas", UiPieceColor.Black),
-    board = UiBoard.Initial,
+    board = UiBoard.Initial.copy(
+        cutPieces = listOf(
+            UiPiece.Sepoy(UiPieceColor.Black), UiPiece.Sepoy(UiPieceColor.Black), UiPiece.Knight(UiPieceColor.Black),
+            UiPiece.Sepoy(UiPieceColor.White), UiPiece.Bishop(UiPieceColor.White),
+        )
+    ),
     assignedColor = UiPieceColor.White,
     turn = turn,
     kingCheckIndices = emptyList(),

@@ -29,7 +29,6 @@ internal fun PhoneLandscapeGameScreen(
         }
         GameSidePanel(
             state = state,
-            showCaptured = false,
             compact = true,
             modifier = Modifier.weight(1f).fillMaxHeight()
         )

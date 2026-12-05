@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.techullurgy.chesskapp.screens.game_screen.components.CapturedPieces
 import com.techullurgy.chesskapp.screens.game_screen.components.GameTopBar
 import com.techullurgy.chesskapp.screens.game_screen.components.TurnBanner
 import com.techullurgy.chesskapp.screens.game_screen.models.GameState
@@ -46,7 +45,6 @@ internal fun TabletPortraitGameScreen(
 
             YourCard(state)
 
-            CapturedPieces(state.board.cutPieces)
         }
     }
 }

@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.techullurgy.chesskapp.core.utils.SquareModifier
-import com.techullurgy.chesskapp.screens.game_screen.components.CapturedPieces
 import com.techullurgy.chesskapp.screens.game_screen.components.ChessBoard
 import com.techullurgy.chesskapp.screens.game_screen.components.GameTopBar
 import com.techullurgy.chesskapp.screens.game_screen.components.PlayerCard
@@ -41,6 +40,8 @@ internal fun OpponentCard(state: GameState.Data, avatarSize: Dp = 56.dp, modifie
         isActive = !state.isYourTurn,
         isYou = false,
         avatarSize = avatarSize,
+        captured = state.capturedByOpponent,
+        materialLead = -state.materialLead,
         modifier = modifier
     )
 }
@@ -53,6 +54,8 @@ internal fun YourCard(state: GameState.Data, avatarSize: Dp = 56.dp, modifier: M
         isActive = state.isYourTurn,
         isYou = true,
         avatarSize = avatarSize,
+        captured = state.capturedByYou,
+        materialLead = state.materialLead,
         modifier = modifier
     )
 }
@@ -62,7 +65,6 @@ internal fun YourCard(state: GameState.Data, avatarSize: Dp = 56.dp, modifier: M
 internal fun GameSidePanel(
     state: GameState.Data,
     modifier: Modifier = Modifier,
-    showCaptured: Boolean = true,
     compact: Boolean = false,
 ) {
     Column(
@@ -80,7 +82,6 @@ internal fun GameSidePanel(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TurnBanner(state)
-            if (showCaptured) CapturedPieces(state.board.cutPieces)
         }
 
         Column {

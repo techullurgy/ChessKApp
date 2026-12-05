@@ -26,6 +26,17 @@ sealed interface GameState {
     ): GameState {
         val isYourTurn = turn is UiTurn.YourTurn
 
+        /** Opposing pieces you have taken, most valuable first. A captured piece belongs to the other side. */
+        val capturedByYou: List<UiPiece> =
+            board.cutPieces.filter { it.color != assignedColor }.sortedByDescending { it.pointValue }
+
+        /** Your pieces the opponent has taken, most valuable first. */
+        val capturedByOpponent: List<UiPiece> =
+            board.cutPieces.filter { it.color == assignedColor }.sortedByDescending { it.pointValue }
+
+        /** Positive when you are ahead on material, negative when behind. */
+        val materialLead: Int = capturedByYou.sumOf { it.pointValue } - capturedByOpponent.sumOf { it.pointValue }
+
         val isMovedByYou = if(isYourTurn) {
             (turn as UiTurn.YourTurn).movedIndex != null
         } else false

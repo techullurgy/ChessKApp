@@ -60,3 +60,37 @@ class SessionAndMappingTest {
         assertEquals(UiPiece.Sepoy(UiPieceColor.Black), Pawn(PieceColorShared.Black).toUiPiece())
     }
 }
+
+class CapturedPiecesTest {
+    private fun state(vararg captured: UiPiece) = com.techullurgy.chesskapp.screens.game_screen.models.GameState.Data(
+        you = com.techullurgy.chesskapp.screens.game_screen.models.UiParticipant("me", UiPieceColor.White),
+        other = com.techullurgy.chesskapp.screens.game_screen.models.UiParticipant("them", UiPieceColor.Black),
+        board = com.techullurgy.chesskapp.screens.game_screen.models.UiBoard(
+            pieces = List(8) { List(8) { null } },
+            cutPieces = captured.toList(),
+        ),
+        assignedColor = UiPieceColor.White,
+        turn = com.techullurgy.chesskapp.screens.game_screen.models.UiTurn.OpponentTurn,
+        kingCheckIndices = emptyList(),
+        yourTime = 0,
+        opponentTime = 0,
+    )
+
+    @Test
+    fun capturesAreSplitPerPlayerAndSortedByValue() {
+        val s = state(
+            UiPiece.Sepoy(UiPieceColor.Black), UiPiece.Queen(UiPieceColor.Black), // taken by me
+            UiPiece.Knight(UiPieceColor.White),                                  // taken by opponent
+        )
+        assertEquals(listOf(UiPiece.Queen(UiPieceColor.Black), UiPiece.Sepoy(UiPieceColor.Black)), s.capturedByYou)
+        assertEquals(listOf(UiPiece.Knight(UiPieceColor.White)), s.capturedByOpponent)
+        assertEquals(10 - 3, s.materialLead)
+    }
+
+    @Test
+    fun noCapturesMeansEvenMaterial() {
+        val s = state()
+        assertEquals(emptyList(), s.capturedByYou)
+        assertEquals(0, s.materialLead)
+    }
+}
