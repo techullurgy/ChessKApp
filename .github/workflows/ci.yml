@@ -1,11 +1,24 @@
 name: CI
 
-# Runs on every push to any branch except main/master.
+# Runs on pushes to any branch except main/master, but only when source or Gradle
+# files changed (a push that only touches docs, README, etc. does not start it).
 on:
   push:
     branches-ignore:
       - main
       - master
+    paths:
+      # source sets of every module (Kotlin, resources, manifests, build-logic code)
+      - "**/src/**"
+      # Gradle build scripts, settings, properties and version catalogs / wrapper
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "**/gradle.properties"
+      - "gradle/**"
+      - "**/gradle/**"
+      - "gradle-wrapper-setup.sh"
+      # changes to this workflow are verified by running it
+      - ".github/workflows/ci.yml"
 
 # A newer push to the same branch cancels the run still in progress.
 concurrency:
