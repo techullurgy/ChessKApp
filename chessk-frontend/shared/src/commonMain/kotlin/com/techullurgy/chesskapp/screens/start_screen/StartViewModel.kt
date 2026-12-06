@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techullurgy.chesskapp.core.data.AppGraph
 import com.techullurgy.chesskapp.core.data.remote.ApiException
+import com.techullurgy.chesskapp.core.data.remote.ChessKApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -13,20 +14,20 @@ data class StartUiState(
     val error: String? = null,
 )
 
-class StartViewModel : ViewModel() {
+class StartViewModel(private val api: ChessKApi = AppGraph.api) : ViewModel() {
     val state: StateFlow<StartUiState> field = MutableStateFlow(StartUiState())
 
     fun createRoom(minutes: Int, onNeedLogin: () -> Unit, onReady: (roomCode: String) -> Unit) {
         enterRoom(onNeedLogin, onReady) { token ->
             // The creator also takes a seat so they can open the room straight away.
-            AppGraph.api.createRoom(token, minutes).mapCatching { room ->
-                AppGraph.api.joinRoom(token, room.roomId).getOrThrow().roomId
+            api.createRoom(token, minutes).mapCatching { room ->
+                api.joinRoom(token, room.roomId).getOrThrow().roomId
             }
         }
     }
 
     fun joinRoom(code: String, onNeedLogin: () -> Unit, onReady: (roomCode: String) -> Unit) {
-        enterRoom(onNeedLogin, onReady) { token -> AppGraph.api.joinRoom(token, code).map { it.roomId } }
+        enterRoom(onNeedLogin, onReady) { token -> api.joinRoom(token, code).map { it.roomId } }
     }
 
     private fun enterRoom(

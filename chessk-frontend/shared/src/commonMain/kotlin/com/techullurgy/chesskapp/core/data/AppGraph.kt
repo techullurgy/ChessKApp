@@ -5,6 +5,9 @@ import com.techullurgy.chessk.common.models.UserShared
 import com.techullurgy.chessk.common.responses.AuthResponse
 import com.techullurgy.chesskapp.core.data.remote.ChessKApi
 import com.techullurgy.chesskapp.core.data.remote.GameConnection
+import com.techullurgy.chesskapp.core.data.remote.HttpChessKApi
+import com.techullurgy.chesskapp.core.data.remote.KtorGameConnection
+import com.techullurgy.chesskapp.core.data.remote.LazyChessKApi
 import com.techullurgy.chesskapp.core.data.store.InMemorySessionStore
 import com.techullurgy.chesskapp.core.data.store.KeyValueStorage
 import com.techullurgy.chesskapp.core.data.store.SessionStore
@@ -27,7 +30,11 @@ object AppGraph {
 
     private val memorySession = InMemorySessionStore()
     val session: SessionStore = memorySession
-    val api: ChessKApi by lazy { ChessKApi(httpClient) }
+    /** Replaceable so tests (and previews) can supply fakes or mocks. */
+    var api: ChessKApi = LazyChessKApi { HttpChessKApi(httpClient) }
+
+    /** Builds the websocket for an authenticated user; replaceable for tests. */
+    var connectionFactory: (token: String) -> GameConnection = { token -> KtorGameConnection(httpClient, token) }
 
     val currentUser: StateFlow<UserShared?> field = MutableStateFlow<UserShared?>(null)
 
@@ -76,5 +83,5 @@ object AppGraph {
     /** The bearer token, or null when signed out. */
     suspend fun token(): String? = session.accessToken.first()
 
-    fun newGameConnection(token: String) = GameConnection(httpClient, token)
+    fun newGameConnection(token: String): GameConnection = connectionFactory(token)
 }

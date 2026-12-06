@@ -1,5 +1,6 @@
 package com.techullurgy.chesskapp.screens.start_screen
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -256,6 +257,7 @@ private fun PlayPanel(
                             AppTextField(
                                 state = codeState,
                                 placeholderText = "Room code",
+                                modifier = Modifier.testTag("room-code"),
                             )
                             AppButton(
                                 label = if (isBusy) "Joining…" else "Join room",

@@ -49,8 +49,11 @@ import com.techullurgy.chesskapp.screens.game_screen.models.GameState
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
-fun GameScreen(roomId: String, onExit: () -> Unit = {}) {
-    val viewModel = viewModel(key = roomId) { GameViewModel(roomId) }
+fun GameScreen(
+    roomId: String,
+    onExit: () -> Unit = {},
+    viewModel: GameViewModel = viewModel(key = roomId) { GameViewModel(roomId) },
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val deviceType = LocalDeviceType.current
 

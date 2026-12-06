@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techullurgy.chesskapp.core.data.AppGraph
+import com.techullurgy.chesskapp.core.data.remote.ChessKApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -14,7 +15,7 @@ data class LoginUiState(
     val isLoggedIn: Boolean = false,
 )
 
-class LoginViewModel : ViewModel() {
+class LoginViewModel(private val api: ChessKApi = AppGraph.api) : ViewModel() {
     val username = TextFieldState()
     val password = TextFieldState()
 
@@ -30,7 +31,7 @@ class LoginViewModel : ViewModel() {
         }
         state.value = state.value.copy(isBusy = true, error = null)
         viewModelScope.launch {
-            AppGraph.api.login(name, pass)
+            api.login(name, pass)
                 .onSuccess {
                     AppGraph.onAuthenticated(it)
                     state.value = state.value.copy(isBusy = false, isLoggedIn = true)

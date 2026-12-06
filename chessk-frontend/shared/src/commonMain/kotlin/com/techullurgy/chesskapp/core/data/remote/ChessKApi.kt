@@ -21,19 +21,27 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 
-/** Thin wrapper over the backend's REST endpoints. Every call returns a [Result] with a user-presentable message on failure. */
-class ChessKApi(private val client: HttpClient) {
+/** The backend's REST surface. Every call returns a [Result] whose failure is an [ApiException] with a user-presentable message. */
+interface ChessKApi {
+    suspend fun register(username: String, password: String, avatar: String): Result<AuthResponse>
+    suspend fun login(username: String, password: String): Result<AuthResponse>
+    suspend fun createRoom(token: String, timeControlMinutes: Int): Result<GameRoomShared>
+    suspend fun joinRoom(token: String, roomCode: String, preferred: PieceColorShared = PieceColorShared.White): Result<JoinRoomResponse>
+}
 
-    suspend fun register(username: String, password: String, avatar: String): Result<AuthResponse> =
+/** Ktor implementation of [ChessKApi]. */
+class HttpChessKApi(private val client: HttpClient) : ChessKApi {
+
+    override suspend fun register(username: String, password: String, avatar: String): Result<AuthResponse> =
         call { post("/auth/register", RegisterRequest(username, password, avatar)) }
 
-    suspend fun login(username: String, password: String): Result<AuthResponse> =
+    override suspend fun login(username: String, password: String): Result<AuthResponse> =
         call { post("/auth/login", LoginRequest(username, password)) }
 
-    suspend fun createRoom(token: String, timeControlMinutes: Int): Result<GameRoomShared> =
+    override suspend fun createRoom(token: String, timeControlMinutes: Int): Result<GameRoomShared> =
         call { post("/rooms/create", CreateRoomRequest("ChessK game", "$timeControlMinutes min", timeControlMinutes), token) }
 
-    suspend fun joinRoom(token: String, roomCode: String, preferred: PieceColorShared = PieceColorShared.White): Result<JoinRoomResponse> =
+    override suspend fun joinRoom(token: String, roomCode: String, preferred: PieceColorShared): Result<JoinRoomResponse> =
         call { post("/rooms/join", JoinRoomRequest(roomCode.trim().uppercase(), preferred), token) }
 
     private suspend inline fun <reified T> call(crossinline block: suspend () -> io.ktor.client.statement.HttpResponse): Result<T> =

@@ -22,5 +22,8 @@ kotlin {
 		commonMain.dependencies {
 			api(app.kotlinx.serialization.json)
 		}
+		commonTest.dependencies {
+			implementation(app.kotlin.test)
+		}
 	}
 }

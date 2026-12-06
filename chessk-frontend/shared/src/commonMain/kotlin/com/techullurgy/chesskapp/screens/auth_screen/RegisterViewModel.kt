@@ -6,13 +6,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techullurgy.chesskapp.core.data.AppGraph
+import com.techullurgy.chesskapp.core.data.remote.ChessKApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class RegisterViewModel: ViewModel() {
+class RegisterViewModel(private val api: ChessKApi = AppGraph.api): ViewModel() {
 
     val state: StateFlow<RegisterUiState> field = MutableStateFlow(RegisterUiState())
 
@@ -58,7 +59,7 @@ class RegisterViewModel: ViewModel() {
         }
         state.value = current.copy(isBusy = true, error = null)
         viewModelScope.launch {
-            AppGraph.api.register(username, password, current.selectedAvatar ?: "memo_1")
+            api.register(username, password, current.selectedAvatar ?: "memo_1")
                 .onSuccess {
                     AppGraph.onAuthenticated(it)
                     state.value = state.value.copy(isBusy = false, isRegistered = true)

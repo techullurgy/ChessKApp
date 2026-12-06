@@ -2,17 +2,14 @@ package com.techullurgy.chesskapp.screens.game_screen
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.techullurgy.chessk.common.events.client_to_server.CellSelection
+import com.techullurgy.chessk.common.events.client_to_server.CellTap
 import com.techullurgy.chessk.common.events.client_to_server.ClientToServerBaseEvent
 import com.techullurgy.chessk.common.events.client_to_server.EnterRoomHandshake
-import com.techullurgy.chessk.common.events.client_to_server.PieceMove
-import com.techullurgy.chessk.common.events.client_to_server.ResetSelection
 import com.techullurgy.chessk.common.events.client_to_server.Resign
 import com.techullurgy.chessk.common.events.server_to_client.GameCompletedUpdate
 import com.techullurgy.chessk.common.events.server_to_client.GameCompletion
 import com.techullurgy.chessk.common.events.server_to_client.GameStarted
 import com.techullurgy.chessk.common.events.server_to_client.GameUpdate
-import com.techullurgy.chessk.common.events.server_to_client.OngoingGameUpdate
 import com.techullurgy.chessk.common.events.server_to_client.ResetSelectionDone
 import com.techullurgy.chessk.common.events.server_to_client.SelectionResult
 import com.techullurgy.chessk.common.events.server_to_client.ServerToClientBaseEvent
@@ -20,9 +17,11 @@ import com.techullurgy.chessk.common.events.server_to_client.TimerUpdate
 import com.techullurgy.chessk.common.models.MemberShared
 import com.techullurgy.chessk.common.models.PieceColorShared
 import com.techullurgy.chesskapp.core.data.AppGraph
+import com.techullurgy.chesskapp.core.data.remote.GameConnection
 import com.techullurgy.chesskapp.screens.game_screen.models.GameState
 import com.techullurgy.chesskapp.screens.game_screen.models.UiBoard
 import com.techullurgy.chesskapp.screens.game_screen.models.UiParticipant
+import com.techullurgy.chesskapp.screens.game_screen.models.UiPiece
 import com.techullurgy.chesskapp.screens.game_screen.models.UiTurn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,15 +30,21 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Drives one game from the server's websocket events.
+ * Mirrors one game room. The server owns every rule (legal moves, turns, clocks, captures, results); this class only
+ * turns the server's events into [GameState] and forwards what the player taps. It never decides whether a tap is
+ * a selection, a move or nothing.
  *
- * The server's board index 0 is white's back rank. The board is drawn with row 0 on top, so for the white
- * player rows are mirrored so their pieces end up at the bottom; see [mirror].
+ * The server's board index 0 is white's back rank. The board is drawn with row 0 on top, so for the white player rows
+ * are mirrored (a purely visual choice) so their pieces end up at the bottom; see [mirror].
  */
-class GameViewModel(private val roomId: String) : ViewModel() {
+class GameViewModel(
+    private val roomId: String,
+    private val tokenProvider: suspend () -> String? = { AppGraph.token() },
+    private val connect: (token: String) -> GameConnection = { AppGraph.newGameConnection(it) },
+) : ViewModel() {
     val state: StateFlow<GameState> field = MutableStateFlow<GameState>(GameState.Loading)
 
-    private var connection: com.techullurgy.chesskapp.core.data.remote.GameConnection? = null
+    private var connection: GameConnection? = null
 
     private var myColor: PieceColorShared? = null
     private var members: List<MemberShared> = emptyList()
@@ -47,7 +52,7 @@ class GameViewModel(private val roomId: String) : ViewModel() {
     private var whiteMillis = 0L
     private var blackMillis = 0L
 
-    /** Selection in *server* indices: selected cell and the cells it can move to. */
+    /** The server's current selection (server indices): the selected cell and the cells it may move to. */
     private var selection: Pair<Int, List<Int>>? = null
 
     init {
@@ -56,12 +61,12 @@ class GameViewModel(private val roomId: String) : ViewModel() {
 
     private fun connect() {
         viewModelScope.launch {
-            val token = AppGraph.token()
+            val token = tokenProvider()
             if (token == null) {
                 state.value = GameState.Failed("Please log in again.")
                 return@launch
             }
-            val conn = AppGraph.newGameConnection(token)
+            val conn = connect(token)
             connection = conn
 
             launch { conn.send(EnterRoomHandshake(roomId)) }
@@ -110,7 +115,7 @@ class GameViewModel(private val roomId: String) : ViewModel() {
 
         val board = UiBoard(
             pieces = List(BOARD) { r -> List(BOARD) { c -> update.board[mirror(r * BOARD + c)]?.toUiPiece() } },
-            cutPieces = update.cutPieces.orEmpty().map { it.toUiPiece() },
+            cutPieces = update.cutPieces.map { it.toUiPiece() },
         )
 
         state.value = GameState.Data(
@@ -125,45 +130,23 @@ class GameViewModel(private val roomId: String) : ViewModel() {
                     availableMoves = selection?.second.orEmpty().map(::mirror),
                 )
             } else UiTurn.OpponentTurn,
-            // The server's check index can lag the board; only keep indices that really hold a king.
+            // Only keep a check marker that really sits on a king, so a stale index can never crash the board.
             kingCheckIndices = listOfNotNull(update.kingInCheckIndex)
                 .map(::mirror)
-                .filter { board.pieces[it / BOARD][it % BOARD] is com.techullurgy.chesskapp.screens.game_screen.models.UiPiece.King },
+                .filter { board.pieces[it / BOARD][it % BOARD] is UiPiece.King },
             yourTime = if (color == PieceColorShared.White) whiteMillis else blackMillis,
             opponentTime = if (color == PieceColorShared.White) blackMillis else whiteMillis,
             result = completed?.resultText(color),
             lastMove = update.lastMove?.let { mirror(it.from) to mirror(it.to) },
+            // The server reports white's lead; flip the sign for black.
+            materialLead = if (color == PieceColorShared.White) update.whiteMaterialLead else -update.whiteMaterialLead,
         )
     }
 
-    /** A tap on [uiIndex] (board as drawn). */
-    fun onCellClick(uiIndex: Int) {
-        val data = state.value as? GameState.Data ?: return
-        val turn = data.turn as? UiTurn.YourTurn ?: return
-        val color = myColor ?: return
-        val update = lastUpdate ?: return
-        val server = mirror(uiIndex)
-        val selected = turn.selectedIndex
-
-        when {
-            selected != null && uiIndex in turn.availableMoves -> {
-                send(PieceMove(roomId, color, from = mirror(selected), to = server))
-                selection = null
-                publish()
-            }
-            update.board[server]?.color == color ->
-                if (uiIndex == selected) resetSelection() else send(CellSelection(roomId, color, server))
-            selected != null -> resetSelection()
-        }
-    }
+    /** A tap on [uiIndex] (board as drawn). The server decides what it means. */
+    fun onCellClick(uiIndex: Int) = send(CellTap(roomId, mirror(uiIndex)))
 
     fun resign() = send(Resign(roomId))
-
-    private fun resetSelection() {
-        send(ResetSelection(roomId))
-        selection = null
-        publish()
-    }
 
     private fun send(event: ClientToServerBaseEvent) {
         viewModelScope.launch { connection?.send(event) }

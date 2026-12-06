@@ -1,5 +1,6 @@
 package com.techullurgy.chesskapp.screens.game_screen.components
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Grid
@@ -48,6 +49,7 @@ fun ChessBoard(
             BoardCell(
                 cellColor = if (isDark) colors.boardBlackColor else colors.boardWhiteColor,
                 piece = board.pieces[row][col],
+                modifier = Modifier.testTag("cell-$index"),
                 cellState = provideCellState(index, turn, kingCheckIndices),
                 slideFrom = lastMove?.takeIf { it.second == index }?.let { (from, to) ->
                     (from % BOARD_SIZE_COUNT - to % BOARD_SIZE_COUNT) to (from / BOARD_SIZE_COUNT - to / BOARD_SIZE_COUNT)

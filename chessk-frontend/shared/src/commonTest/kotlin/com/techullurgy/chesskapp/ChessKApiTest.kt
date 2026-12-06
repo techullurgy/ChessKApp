@@ -7,6 +7,7 @@ import com.techullurgy.chessk.common.responses.AuthResponse
 import com.techullurgy.chessk.common.responses.JoinRoomResponse
 import com.techullurgy.chesskapp.core.data.remote.ApiException
 import com.techullurgy.chesskapp.core.data.remote.ChessKApi
+import com.techullurgy.chesskapp.core.data.remote.HttpChessKApi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -37,7 +38,7 @@ class ChessKApiTest {
         val client = HttpClient(MockEngine { request -> seen += request; handler(request) }) {
             install(ContentNegotiation) { json(baseEventJson) }
         }
-        return ChessKApi(client) to seen
+        return HttpChessKApi(client) to seen
     }
 
     @Test

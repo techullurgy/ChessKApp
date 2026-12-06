@@ -1,5 +1,6 @@
 package com.techullurgy.chesskapp.screens.auth_screen
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -25,9 +26,9 @@ import com.techullurgy.chesskapp.core.theme.ChessKTheme
 fun LoginScreen(
     onLoggedIn: () -> Unit = {},
     onRegisterClick: () -> Unit = {},
+    viewModel: LoginViewModel = viewModel { LoginViewModel() },
 ) {
     val colors = ChessKTheme.colors
-    val viewModel = viewModel { LoginViewModel() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val username = viewModel.username
     val password = viewModel.password
@@ -40,8 +41,8 @@ fun LoginScreen(
         headline = "Welcome\nback.",
         subtitle = "Log in, hop into a room and make your move."
     ) {
-        AppTextField(state = username, placeholderText = "Username")
-        AppSecureTextField(state = password, placeholderText = "Password")
+        AppTextField(state = username, placeholderText = "Username", modifier = Modifier.testTag("username"))
+        AppSecureTextField(state = password, placeholderText = "Password", modifier = Modifier.testTag("password"))
 
         AuthError(state.error)
 

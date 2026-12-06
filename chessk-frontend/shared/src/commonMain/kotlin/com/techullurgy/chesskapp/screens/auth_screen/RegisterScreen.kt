@@ -1,5 +1,6 @@
 package com.techullurgy.chesskapp.screens.auth_screen
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -26,8 +27,8 @@ import com.techullurgy.chesskapp.core.theme.ChessKTheme
 fun RegisterScreen(
     onRegistered: () -> Unit = {},
     onLoginClick: () -> Unit = {},
+    viewModel: RegisterViewModel = viewModel { RegisterViewModel() },
 ) {
-    val viewModel = viewModel { RegisterViewModel() }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.isRegistered) {
@@ -58,8 +59,8 @@ internal fun RegisterContent(
     ) {
         AvatarPicker("Choose your avatar", state.selectedAvatar, onAvatarChanged)
 
-        AppTextField(state = state.username, placeholderText = "Username")
-        AppSecureTextField(state = state.password, placeholderText = "Password")
+        AppTextField(state = state.username, placeholderText = "Username", modifier = Modifier.testTag("username"))
+        AppSecureTextField(state = state.password, placeholderText = "Password", modifier = Modifier.testTag("password"))
 
         AuthError(state.error)
 

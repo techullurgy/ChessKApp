@@ -1,5 +1,8 @@
 package com.techullurgy.chesskapp.screens.game_screen.components
 
+import com.techullurgy.chesskapp.screens.game_screen.models.label
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -102,6 +105,8 @@ internal fun BoardCell(
         modifier = modifier
             // Keep the travelling piece above its neighbours while it slides.
             .zIndex(if (sliding) 1f else 0f)
+            // Exposes the cell's highlight (Selected, AvailableMove, InCheck, LastMove) to accessibility and tests.
+            .semantics { stateDescription = cellState.name }
             .background(cellColor)
             .background(overlay)
             .then(
@@ -145,7 +150,7 @@ internal fun BoardCell(
             if (current != null) {
                 Image(
                     painter = painterResource(current.icon),
-                    contentDescription = null,
+                    contentDescription = current.label,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(4.dp)

@@ -62,7 +62,7 @@ class SessionAndMappingTest {
 }
 
 class CapturedPiecesTest {
-    private fun state(vararg captured: UiPiece) = com.techullurgy.chesskapp.screens.game_screen.models.GameState.Data(
+    private fun state(lead: Int = 0, vararg captured: UiPiece) = com.techullurgy.chesskapp.screens.game_screen.models.GameState.Data(
         you = com.techullurgy.chesskapp.screens.game_screen.models.UiParticipant("me", UiPieceColor.White),
         other = com.techullurgy.chesskapp.screens.game_screen.models.UiParticipant("them", UiPieceColor.Black),
         board = com.techullurgy.chesskapp.screens.game_screen.models.UiBoard(
@@ -74,23 +74,28 @@ class CapturedPiecesTest {
         kingCheckIndices = emptyList(),
         yourTime = 0,
         opponentTime = 0,
+        materialLead = lead,
     )
 
     @Test
-    fun capturesAreSplitPerPlayerAndSortedByValue() {
+    fun capturesAreSplitPerPlayerKeepingTheServersOrder() {
+        // The server already sorted these most valuable first; the client must not reorder or value them.
         val s = state(
-            UiPiece.Sepoy(UiPieceColor.Black), UiPiece.Queen(UiPieceColor.Black), // taken by me
-            UiPiece.Knight(UiPieceColor.White),                                  // taken by opponent
+            7,
+            UiPiece.Queen(UiPieceColor.Black), UiPiece.Knight(UiPieceColor.White), UiPiece.Sepoy(UiPieceColor.Black), UiPiece.Sepoy(UiPieceColor.Black),
         )
-        assertEquals(listOf(UiPiece.Queen(UiPieceColor.Black), UiPiece.Sepoy(UiPieceColor.Black)), s.capturedByYou)
+        assertEquals(
+            listOf(UiPiece.Queen(UiPieceColor.Black), UiPiece.Sepoy(UiPieceColor.Black), UiPiece.Sepoy(UiPieceColor.Black)),
+            s.capturedByYou
+        )
         assertEquals(listOf(UiPiece.Knight(UiPieceColor.White)), s.capturedByOpponent)
-        assertEquals(10 - 3, s.materialLead)
+        assertEquals(7, s.materialLead, "the lead is whatever the server computed")
     }
 
     @Test
-    fun noCapturesMeansEvenMaterial() {
+    fun noCapturesMeansNothingToShow() {
         val s = state()
         assertEquals(emptyList(), s.capturedByYou)
-        assertEquals(0, s.materialLead)
+        assertEquals(emptyList(), s.capturedByOpponent)
     }
 }

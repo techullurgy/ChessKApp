@@ -16,6 +16,7 @@ androidDesugarJdkLibs = "2.1.5"
 androidTools = "32.3.0"
 buildkonfig = "0.23.0"
 composeMultiplatform = "1.12.0"
+mokkery = "3.5.1"
 composeTest = "1.13.0-alpha03"
 composeMaterial3 = "1.11.0-alpha07"
 composeMaterial3Adaptive = "1.3.0-beta02"
@@ -93,6 +94,7 @@ androidxTestRunner = { module = "androidx.test:runner", version.ref = "androidxT
 androidxTestOrchestrator = { module = "androidx.test:orchestrator", version.ref = "androidxTestOrchestrator" }
 
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeMultiplatform" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
@@ -271,6 +273,7 @@ androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidLibrary = { id = "com.android.library", version.ref = "agp" }
 androidTest = { id = "com.android.test", version.ref = "agp" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+mokkery = { id = "dev.mokkery", version.ref = "mokkery" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 composeHotReload = { id = "org.jetbrains.compose.hot-reload", version.ref = "composeHotReload" }
 composeStabilityAnalyzer = { id = "com.github.skydoves.compose.stability.analyzer", version.ref = "composeStabilityAnalyzer" }

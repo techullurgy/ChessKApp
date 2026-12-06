@@ -82,12 +82,14 @@ sealed interface UiPiece {
     }
 }
 
-/** Conventional material value, used to order captured pieces and show who is ahead. */
-val UiPiece.pointValue: Int
-    get() = when (this) {
-        is UiPiece.Sepoy -> 1
-        is UiPiece.Knight, is UiPiece.Bishop -> 3
-        is UiPiece.Rook -> 5
-        is UiPiece.Queen -> 9
-        is UiPiece.King -> 0
+
+/** Human-readable name such as "White Knight"; used for accessibility and tests. */
+val UiPiece.label: String
+    get() = color.name + " " + when (this) {
+        is UiPiece.Sepoy -> "Pawn"
+        is UiPiece.Rook -> "Rook"
+        is UiPiece.Knight -> "Knight"
+        is UiPiece.Bishop -> "Bishop"
+        is UiPiece.Queen -> "Queen"
+        is UiPiece.King -> "King"
     }

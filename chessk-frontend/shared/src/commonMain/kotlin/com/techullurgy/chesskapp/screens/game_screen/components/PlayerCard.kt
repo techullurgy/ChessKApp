@@ -1,5 +1,6 @@
 package com.techullurgy.chesskapp.screens.game_screen.components
 
+import com.techullurgy.chesskapp.screens.game_screen.models.label
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -272,7 +273,7 @@ private fun PoppingPiece(piece: UiPiece) {
     }
     androidx.compose.foundation.Image(
         painter = org.jetbrains.compose.resources.painterResource(piece.icon),
-        contentDescription = null,
+        contentDescription = "Captured " + piece.label,
         modifier = Modifier
             .size(22.dp)
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value; alpha = scale.value.coerceIn(0f, 1f) }
