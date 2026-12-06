@@ -36,7 +36,8 @@ class LoginScreenUiTest {
             everySuspend { login("alice", "secret1") } returns Result.success(AuthResponse("tok", UserShared("u1", "alice", "memo_1")))
         }
         var loggedIn = false
-        setContent { UiHost { LoginScreen(onLoggedIn = { loggedIn = true }, viewModel = LoginViewModel(api)) } }
+        val vm = LoginViewModel(api)
+        setContent { UiHost { LoginScreen(onLoggedIn = { loggedIn = true }, viewModel = vm) } }
         mainClock.autoAdvance = false
 
         onNodeWithTag("username").performTextInput("alice")
@@ -53,7 +54,8 @@ class LoginScreenUiTest {
             everySuspend { login(any(), any()) } returns Result.failure(ApiException("Invalid username or password", status = 401))
         }
         var loggedIn = false
-        setContent { UiHost { LoginScreen(onLoggedIn = { loggedIn = true }, viewModel = LoginViewModel(api)) } }
+        val vm = LoginViewModel(api)
+        setContent { UiHost { LoginScreen(onLoggedIn = { loggedIn = true }, viewModel = vm) } }
         mainClock.autoAdvance = false
 
         onNodeWithTag("username").performTextInput("alice")
@@ -68,7 +70,8 @@ class LoginScreenUiTest {
     @Test
     fun emptyFieldsAskForCredentials() = runComposeUiTest {
         val api = mock<ChessKApi>()
-        setContent { UiHost { LoginScreen(viewModel = LoginViewModel(api)) } }
+        val vm = LoginViewModel(api)
+        setContent { UiHost { LoginScreen(viewModel = vm) } }
         mainClock.autoAdvance = false
         onNodeWithText("Log in").performClick()
         mainClock.advanceTimeBy(1000)
@@ -78,7 +81,8 @@ class LoginScreenUiTest {
     @Test
     fun linkToRegistrationIsOffered() = runComposeUiTest {
         var clicked = false
-        setContent { UiHost { LoginScreen(onRegisterClick = { clicked = true }, viewModel = LoginViewModel(mock())) } }
+        val vm = LoginViewModel(mock())
+        setContent { UiHost { LoginScreen(onRegisterClick = { clicked = true }, viewModel = vm) } }
         mainClock.autoAdvance = false
         onNodeWithText("Create an account").performClick()
         assertTrue(clicked)
