@@ -70,7 +70,8 @@ internal fun BoardState.encode() = when(this) {
     is GameCompletedBoardState -> GameCompletedEncodedBoardState(
         roomId = roomId,
         board = board.map { it?.toSharedPiece() },
-        cutPieces = cutPieces.map { it.toSharedPiece() }.toSet(),
+        cutPieces = cutPieces.sortedByDescending { it.pointValue }.map { it.toSharedPiece() },
+        whiteMaterialLead = cutPieces.whiteMaterialLead(),
         currentTurn = currentTurn,
         kingInCheckIndex = kingInCheckIndex,
         lastMove = lastMove,
@@ -80,10 +81,15 @@ internal fun BoardState.encode() = when(this) {
     is OngoingBoardState -> OngoingEncodedBoardState(
         roomId = roomId,
         board = board.map { it?.toSharedPiece() },
-        cutPieces = cutPieces.map { it.toSharedPiece() }.toSet(),
+        cutPieces = cutPieces.sortedByDescending { it.pointValue }.map { it.toSharedPiece() },
+        whiteMaterialLead = cutPieces.whiteMaterialLead(),
         currentTurn = currentTurn,
         kingInCheckIndex = kingInCheckIndex,
         lastMove = lastMove,
         gameStarted = gameStarted
     )
 }
+
+/** Points white is ahead by: value of black pieces it has captured minus value of white pieces black has captured. */
+internal fun CutPieces.whiteMaterialLead(): Int =
+    sumOf { if (it.pieceColor == PieceColorShared.Black) it.pointValue else -it.pointValue }

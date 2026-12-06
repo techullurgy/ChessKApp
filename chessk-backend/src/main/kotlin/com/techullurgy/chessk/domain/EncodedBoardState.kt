@@ -11,7 +11,8 @@ import com.techullurgy.chessk.common.models.PieceShared
 sealed interface EncodedBoardState {
     val roomId: String
     val board: List<PieceShared?>
-    val cutPieces: Set<PieceShared>?
+    val cutPieces: List<PieceShared>
+    val whiteMaterialLead: Int
     val currentTurn: PieceColorShared
     val kingInCheckIndex: Int?
     val lastMove: MoveShared?
@@ -20,7 +21,8 @@ sealed interface EncodedBoardState {
 data class OngoingEncodedBoardState(
     override val roomId: String,
     override val board: List<PieceShared?>,
-    override val cutPieces: Set<PieceShared>?,
+    override val cutPieces: List<PieceShared>,
+    override val whiteMaterialLead: Int,
     override val currentTurn: PieceColorShared,
     override val kingInCheckIndex: Int?,
     override val lastMove: MoveShared?,
@@ -30,7 +32,8 @@ data class OngoingEncodedBoardState(
 data class GameCompletedEncodedBoardState(
     override val roomId: String,
     override val board: List<PieceShared?>,
-    override val cutPieces: Set<PieceShared>?,
+    override val cutPieces: List<PieceShared>,
+    override val whiteMaterialLead: Int,
     override val currentTurn: PieceColorShared,
     override val kingInCheckIndex: Int?,
     override val lastMove: MoveShared?,
@@ -45,6 +48,7 @@ fun EncodedBoardState.toGameUpdate() = when(this) {
         currentTurn = currentTurn,
         lastMove = lastMove,
         cutPieces = cutPieces,
+        whiteMaterialLead = whiteMaterialLead,
         kingInCheckIndex = kingInCheckIndex,
         completion = completion,
         by = by
@@ -55,6 +59,7 @@ fun EncodedBoardState.toGameUpdate() = when(this) {
         currentTurn = currentTurn,
         lastMove = lastMove,
         cutPieces = cutPieces,
+        whiteMaterialLead = whiteMaterialLead,
         kingInCheckIndex = kingInCheckIndex,
         gameStarted = gameStarted
     )

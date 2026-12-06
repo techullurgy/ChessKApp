@@ -239,6 +239,16 @@ sealed class GamePiece(
         }
     }
 
+    /** Conventional material value used for captured-piece ordering and the material lead. */
+    val pointValue: Int
+        get() = when (this) {
+            is GamePawn -> 1
+            is GameKnight, is GameBishop -> 3
+            is GameRook -> 5
+            is GameQueen -> 9
+            is GameKing -> 0
+        }
+
     fun toSharedPiece(): PieceShared = when (this) {
         is GameBishop -> Bishop(pieceColor)
         is GameKing -> King(pieceColor)

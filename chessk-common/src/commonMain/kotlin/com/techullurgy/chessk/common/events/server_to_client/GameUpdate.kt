@@ -14,8 +14,11 @@ sealed interface GameUpdate: ServerToClientBaseEvent {
     val board: List<PieceShared?>
     val currentTurn: PieceColorShared
     val lastMove: MoveShared?
-    val cutPieces: Set<PieceShared>?
+    /** Captured pieces, most valuable first. Duplicates are kept (two captured pawns are two entries). */
+    val cutPieces: List<PieceShared>
     val kingInCheckIndex: Int?
+    /** Material lead of white over black in points (negative: black is ahead), computed by the server. */
+    val whiteMaterialLead: Int
 }
 
 @Serializable
@@ -25,8 +28,9 @@ data class OngoingGameUpdate(
     override val board: List<PieceShared?>,
     override val currentTurn: PieceColorShared,
     override val lastMove: MoveShared?,
-    override val cutPieces: Set<PieceShared>?,
+    override val cutPieces: List<PieceShared>,
     override val kingInCheckIndex: Int?,
+    override val whiteMaterialLead: Int,
     val gameStarted: Boolean
 ): GameUpdate
 
@@ -37,8 +41,9 @@ data class GameCompletedUpdate(
     override val board: List<PieceShared?>,
     override val currentTurn: PieceColorShared,
     override val lastMove: MoveShared?,
-    override val cutPieces: Set<PieceShared>?,
+    override val cutPieces: List<PieceShared>,
     override val kingInCheckIndex: Int?,
+    override val whiteMaterialLead: Int,
     val completion: GameCompletion,
     val by: PieceColorShared?,
 ): GameUpdate

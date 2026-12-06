@@ -45,6 +45,15 @@ class Game(
 
     val canMakeMove: Boolean get() = selectedIndexForMove != NO_SELECTION
 
+    /** The currently selected cell, if any. */
+    val selectedIndex: Int? get() = selectedIndexForMove.takeIf { it != NO_SELECTION }
+
+    /** Colour of the piece on [index], or null for an empty/invalid cell. */
+    fun colorAt(index: Int): PieceColorShared? = _boardState.value.board.getOrNull(index)?.pieceColor
+
+    /** Legal destinations for the piece on [index] right now (includes castling and en passant). */
+    fun legalMovesFrom(index: Int): List<Int> = legalMoves(_boardState.value.board, index, _boardState.value.lastMove)
+
     val isStarted: Boolean get() = isGameStarted.value
 
     val isOver: Boolean get() = _boardState.value !is OngoingBoardState

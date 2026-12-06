@@ -88,6 +88,28 @@ class Room(
         }
     }
 
+    /**
+     * The single game input: [clientId]'s player tapped board cell [index]. The room decides whether that
+     * selects a piece, plays the selected piece there, or clears the selection. Clients never decide this.
+     */
+    fun cellTapped(clientId: String, index: Int) {
+        val color = players.entries.find { it.value.user.userId == clientId }?.key ?: return
+        if (!game.isStarted || game.isOver || color != game.currentPlayerColor) return
+
+        val selected = game.selectedIndex
+        when {
+            selected != null && index in game.legalMovesFrom(selected) -> {
+                if (game.move(index)) {
+                    runTimer()
+                    coroutineScope.launch { players[color]?.sendEvent(ResetSelectionDone(roomId = id)) }
+                }
+            }
+            game.colorAt(index) == color ->
+                if (index == selected) resetSelection() else cellSelectedForMove(CellSelection(id, color, index))
+            selected != null -> resetSelection()
+        }
+    }
+
     fun movePiece(data: PieceMove) {
         if(data.color != game.currentPlayerColor) return
 

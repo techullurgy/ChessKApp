@@ -50,7 +50,13 @@ class GameWebsocketHandler(
         session: WebSocketSession,
         message: TextMessage
     ) {
-        when(val event = baseEventJson.decodeFromString<ClientToServerBaseEvent>(message.payload)) {
+        // A malformed or unknown message must never take the connection (and the player's game) down.
+        val event = try {
+            baseEventJson.decodeFromString<ClientToServerBaseEvent>(message.payload)
+        } catch (e: IllegalArgumentException) { // SerializationException is an IllegalArgumentException
+            return
+        }
+        when(event) {
             is CellSelection -> {
                 val room = gameServer.getRoomById(event.roomId) ?: return
                 room.cellSelectedForMove(event)
@@ -66,6 +72,9 @@ class GameWebsocketHandler(
             is PieceMove -> {
                 val room = gameServer.getRoomById(event.roomId) ?: return
                 room.movePiece(event)
+            }
+            is CellTap -> {
+                gameServer.getRoomById(event.roomId)?.cellTapped(session.principal!!.name, event.index)
             }
             is Resign -> {
                 val room = gameServer.getRoomById(event.roomId) ?: return

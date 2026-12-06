@@ -17,5 +17,6 @@ object BaseEventConstants {
         const val TYPE_RESET_SELECTION = "TYPE_RESET_SELECTION"
         const val TYPE_DISCONNECT = "TYPE_DISCONNECT"
         const val TYPE_RESIGN = "TYPE_RESIGN"
+        const val TYPE_CELL_TAP = "TYPE_CELL_TAP"
     }
 }
