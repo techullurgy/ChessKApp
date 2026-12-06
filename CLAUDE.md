@@ -12,7 +12,7 @@ The root `settings.gradle.kts` only does `includeBuild` for three independent Gr
 
 - `chessk-common` — KMP library (`commonMain` only) holding the wire protocol shared by client and server: events, models, requests/responses, serialization constants.
 - `chessk-backend` — Spring Boot app (JVM toolchain 25). Depends on `chessk-common` via dependency substitution of `com.techullurgy.chessk:chessk-common`.
-- `chessk-frontend` — KMP/Compose client. Only the `:shared` module is currently included; `androidApp` and `desktopApp` exist on disk but are commented out in `chessk-frontend/settings.gradle.kts`. iOS target is disabled in `shared/build.gradle.kts`; enabled targets are Android (host tests), JVM, JS and wasmJs.
+- `chessk-frontend` — KMP/Compose client. Only the `:shared` module is currently included; `androidApp` is included too (`:androidApp:assembleDebug`); `desktopApp` exists on disk but is commented out in `chessk-frontend/settings.gradle.kts`. iOS target is disabled in `shared/build.gradle.kts`; enabled targets are Android (host tests), JVM, JS and wasmJs.
 
 Version catalogs live in the root `gradle/` dir (`app`, `server`, `common`, `project` `.versions.toml`) with shared Kotlin/serialization/coroutines/datetime versions in `gradle/versions-shared.properties`. Each build's settings file wires these in, so change versions there, not per module. The wrapper properties are generated from `gradle/wrapper/gradle-wrapper.properties.template` by `gradle-wrapper-setup.sh` (requires `GRADLE_DISTRIBUTION_URL`).
 
@@ -31,7 +31,7 @@ cd chessk-frontend && ./gradlew :shared:jvmTest
 cd chessk-frontend && ./gradlew :shared:testAndroidHostTest   # Robolectric + Roborazzi screenshot tests
 ```
 
-Frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend tests mix JUnit5 (Spring) and TestBalloon, with MockK. Android host-test task names depend on the AGP KMP plugin — check `./gradlew :shared:tasks` if unsure.
+Frontend tests in `shared/src/commonTest` run on the JVM (`:shared:jvmTest`): Mokkery 3.5.1 (pinned: newer versions need a newer Kotlin than 2.4.20) mocks `ChessKApi`/`GameConnection`, and Compose UI tests use `runComposeUiTest` with `mainClock.autoAdvance = false` (the screens have infinite animations). Run Gradle with `LC_ALL=C.UTF-8` or test reports fail. `chessk-common` has protocol tests (`cd chessk-common && ./gradlew jvmTest`). `EndToEndSmokeTest` (jvmTest) plays a full game through the real client stack when `CHESSK_E2E_URL=http://localhost:8080` points at a running backend; otherwise it is a no-op. Older frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend tests mix JUnit5 (Spring) and TestBalloon, with MockK. Android host-test task names depend on the AGP KMP plugin — check `./gradlew :shared:tasks` if unsure.
 
 ## Architecture
 
@@ -46,7 +46,9 @@ Frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend 
 **Frontend** (`chessk-frontend/shared`, package `com.techullurgy.chesskapp`): MVVM with Navigation3 (`Navigation.kt`, `App.kt`).
 - `screens/{auth_screen,start_screen,game_screen}`; `game_screen` has `GameViewModel`, UI models (`UiBoard`, `UiPiece`, `UiTurn`, `GameState`), and adaptive layouts per device class (phone portrait/landscape, tablet, desktop) selected via `LocalDeviceType`.
 - `core/data/remote` — `http/` (Ktor client wrappers, `NetworkConfig` holds base URLs) and `websockets/` (`AppWebSocketManager` over `KtorWebSocket`) that consume the shared event types.
-- `core/data/store` — DataStore-backed `SessionStore`.
+- `core/data/store` — in-memory `SessionStore` plus a platform `KeyValueStorage` (installed via `AppGraph.install`) for persistent login. `AppGraph.api` (`ChessKApi`) and `AppGraph.connectionFactory` (`GameConnection`) are the two external surfaces; tests replace them with Mokkery mocks.
+
+**Server-authoritative game**: all rules live in the backend `Room`/`Game`. The client sends only `CellTap(roomId, index)` / `Resign` and `GameViewModel` mirrors server events (`GameStarted`, `GameUpdate` incl. sorted `cutPieces` and `whiteMaterialLead`, `SelectionResult`, `ResetSelectionDone`, `TimerUpdate`) into `GameState`.
 - `core/theme`, `components/` — app design system.
 
 **Build logic**: `chessk-frontend/build-logic/conventions` provides the `kmpConvention { ... }` DSL (targets, compose, ktor, navigation3, koin, room, TestBalloon, etc.) used in module `build.gradle.kts` files. Change target/dependency wiring there rather than in individual modules.
