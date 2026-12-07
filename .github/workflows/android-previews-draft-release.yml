@@ -1,0 +1,179 @@
+name: Android Previews - Render and Draft Release
+
+# Push to any branch except the default branch (main), and only when Kotlin sources changed.
+on:
+  push:
+    branches-ignore:
+      - main
+    paths:
+      - "**/src*/**/*.kt"
+      - ".github/workflows/android-previews-draft-release.yml"
+
+# A newer push to the same branch cancels the run still in progress.
+concurrency:
+  group: android-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # create/update the draft release and its assets
+
+env:
+  GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.7.1-all.zip
+  COMPILE_SDK: "37.0"
+  BUILD_TOOLS: "36.0.0"
+  BRANCH: ${{ github.ref_name }}
+
+jobs:
+  previews:
+    name: Render previews and update draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # b) Java + Gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle wrapper
+        run: |
+          sh gradle-wrapper-setup.sh
+          cp gradlew chessk-frontend/gradlew
+          chmod +x chessk-frontend/gradlew
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # c) Android SDK through the Android CLI
+      - name: Install Android CLI and download the Android SDK
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+
+          export ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME"
+          android sdk install --sdk="$ANDROID_HOME" \
+            platform-tools "platforms/android-${COMPILE_SDK}" "build-tools/${BUILD_TOOLS}"
+
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      # d) Every Android application module: android preview list + android preview render
+      - name: Render all previews of all Android application modules
+        working-directory: chessk-frontend
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/previews"
+          mkdir -p "$out"
+          : > "$RUNNER_TEMP/summary.tsv"
+
+          # An Android application module applies com.android.application (directly, via the version
+          # catalog alias, or through a convention plugin named *android.application*).
+          mapfile -t modules < <(
+            find . -name 'build.gradle.kts' -o -name 'build.gradle' | grep -v '/build-logic/' | while read -r f; do
+              # skip `... apply false` declarations (root project plugin management)
+              grep -Ei 'com\.android\.application|androidApplication|android\.application' "$f" \
+                | grep -qv 'apply false' && dirname "$f"
+            done | sed 's|^\./||' | grep -vx '\.' | sort -u
+          )
+          [ "${#modules[@]}" -gt 0 ] || { echo "::error::No Android application modules found"; exit 1; }
+          echo "Android application modules: ${modules[*]}"
+
+          total=0
+          for dir in "${modules[@]}"; do
+            module=":${dir//\//:}"
+            name="${dir//\//_}"
+            echo "::group::$module"
+
+            # `list` prints one fully qualified @Preview function name per line.
+            android preview list "$module" --all \
+              | grep -E '^[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)+$' \
+              | sort -u > "$RUNNER_TEMP/$name.txt" || true
+            found=$(wc -l < "$RUNNER_TEMP/$name.txt")
+            echo "Found $found previews"
+
+            rendered=0
+            if [ "$found" -gt 0 ]; then
+              args=()
+              while read -r fqn; do args+=("--fqn=$fqn"); done < "$RUNNER_TEMP/$name.txt"
+              mkdir -p "$out/$name"
+              # Some previews may fail to render while the rest succeed: keep going, count the PNGs.
+              android preview render "$module" "${args[@]}" --output "$out/$name" \
+                || echo "::warning::Some previews of $module failed to render"
+              rendered=$(find "$out/$name" -name '*.png' | wc -l)
+            fi
+            echo "Rendered $rendered PNG files"
+            echo "::endgroup::"
+            printf '%s\t%s\t%s\n' "$module" "$found" "$rendered" >> "$RUNNER_TEMP/summary.tsv"
+            total=$((total + rendered))
+          done
+
+          [ "$total" -gt 0 ] || { echo "::error::Rendering produced no PNG files"; exit 1; }
+          echo "PNG_COUNT=$total" >> "$GITHUB_ENV"
+
+      # e) Previews-$branchName.zip (slashes in the branch name are not valid in file names)
+      - name: Package Previews-${{ github.ref_name }}.zip
+        run: |
+          set -euo pipefail
+          safe_branch="${BRANCH//\//-}"
+          zip_name="Previews-${safe_branch}.zip"
+          (cd "$RUNNER_TEMP/previews" && zip -qr "$GITHUB_WORKSPACE/$zip_name" .)
+          echo "ZIP_NAME=$zip_name" >> "$GITHUB_ENV"
+          echo "SAFE_BRANCH=$safe_branch" >> "$GITHUB_ENV"
+
+      # f) Draft release "Previews-$branchName": create it or update description and asset
+      - name: Create/update draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          title="Previews-${BRANCH}"
+          tag="previews-${SAFE_BRANCH}"
+
+          # description (regenerated on every run)
+          {
+            echo "Compose \`@Preview\` screenshots for branch \`$BRANCH\`, rendered with the Android CLI."
+            echo
+            echo "- Commit: [\`${GITHUB_SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)"
+            echo "- Workflow run: [#$GITHUB_RUN_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo "- Updated: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "- Total PNG files: $PNG_COUNT"
+            echo "- Asset: \`$ZIP_NAME\`"
+            echo
+            echo "| Module | Previews found | Rendered |"
+            echo "|---|---|---|"
+            while IFS=$'\t' read -r m f r; do echo "| \`$m\` | $f | $r |"; done < "$RUNNER_TEMP/summary.tsv"
+          } > "$RUNNER_TEMP/body.md"
+
+          # find the draft release with this name, or create it
+          rid="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                  --jq ".[] | select(.draft and .name == \"$title\") | .id" | head -n1)"
+          if [ -z "$rid" ]; then
+            rid="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+                    -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" \
+                    -F draft=true -F body=@"$RUNNER_TEMP/body.md" --jq .id)"
+            echo "Created draft release $rid"
+          else
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$rid" \
+              -f name="$title" -F draft=true -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+            echo "Updated draft release $rid"
+          fi
+
+          # replace the asset
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" \
+                        --jq ".assets[] | select(.name == \"$ZIP_NAME\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done
+          gh api -X POST \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$rid/assets?name=$ZIP_NAME" \
+            -H "Content-Type: application/zip" --input "$GITHUB_WORKSPACE/$ZIP_NAME" > /dev/null
+
+          {
+            echo "### $title"
+            echo "Rendered **$PNG_COUNT** PNG files into \`$ZIP_NAME\`"
+            echo
+            echo "Draft release: $(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" --jq .html_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
