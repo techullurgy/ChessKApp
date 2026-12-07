@@ -167,7 +167,7 @@ private fun Avatar(
                 .align(Alignment.BottomEnd)
                 .size(size * 0.34f)
                 .clip(CircleShape)
-                .background(if (participant.assignedColor == UiPieceColor.White) Color.White else Color(0xFF15111F))
+                .background(if (participant.assignedColor == UiPieceColor.White) Color.White else Color(0xFF2A0A12))
                 .border(2.dp, colors.backgroundBottom, CircleShape)
         )
     }
