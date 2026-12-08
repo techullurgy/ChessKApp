@@ -46,9 +46,9 @@ kotlin {
 configurations.all {
     resolutionStrategy {
         eachDependency {
-            if(requested.group == "org.junit.platform") {
-                // set Maximum requested.version
-                useVersion("6.0.3")
+            // Keep the JUnit platform (launcher/engine/commons) on one version, matching Spring Boot's JUnit BOM.
+            if (requested.group == "org.junit.platform") {
+                useVersion(server.versions.junitPlatform.get())
             }
         }
     }

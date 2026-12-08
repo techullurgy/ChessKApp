@@ -243,7 +243,7 @@ private fun CapturedTray(pieces: List<UiPiece>, lead: Int) {
     val colors = ChessKTheme.colors
     // Stable keys (type + nth occurrence) so only genuinely new captures animate.
     val seen = mutableMapOf<UiPiece, Int>()
-    val keyed = pieces.map { piece -> piece to "${piece::class.simpleName}-${piece.color}-${seen.merge(piece, 1, Int::plus)}" }
+    val keyed = pieces.map { piece -> piece to "${piece::class.simpleName}-${piece.color}-${(seen[piece] ?: 0).plus(1).also { seen[piece] = it }}" }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clipToBounds()) {
         Row(horizontalArrangement = Arrangement.spacedBy((-9).dp)) {

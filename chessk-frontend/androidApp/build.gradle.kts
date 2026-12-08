@@ -22,7 +22,11 @@ dependencies {
 
 android {
     namespace = "com.techullurgy.chesskapp"
-    compileSdk = app.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(app.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = app.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.techullurgy.chesskapp"

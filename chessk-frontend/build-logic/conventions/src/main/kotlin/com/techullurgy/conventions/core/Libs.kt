@@ -21,6 +21,7 @@ object Libs {
 
     object Versions {
         context(_: Project) val javaVersion: String get() = projectLibs.findVersion("javaVersion").get().toString()
+        context(_: Project) val compileSdkMinor: Int get() = projectLibs.findVersion("android-compileSdkMinor").get().toString().toInt()
         context(_: Project) val compileSdk: Int get() = projectLibs.findVersion("android-compileSdk").get().toString().toInt()
         context(_: Project) val minSdk: Int get() = projectLibs.findVersion("android-minSdk").get().toString().toInt()
         context(_: Project) val targetSdk: Int get() = projectLibs.findVersion("android-targetSdk").get().toString().toInt()

@@ -2,7 +2,6 @@ package com.techullurgy.chesskapp.screens.game_screen.components
 
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +16,6 @@ import com.techullurgy.chesskapp.screens.game_screen.models.UiTurn
 
 internal const val BOARD_SIZE_COUNT = 8 // 8x8
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun ChessBoard(
     board: UiBoard,

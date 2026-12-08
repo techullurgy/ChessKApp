@@ -69,7 +69,9 @@ internal fun KotlinMultiplatformExtension.androidConfigure(config: AndroidConfig
 context(project: Project)
 private fun KotlinMultiplatformAndroidLibraryTarget.applyConfig(config: AndroidConfig) {
     namespace = Libs.rootNamespace + "." + config.localNamespace
-    compileSdk = Libs.Versions.compileSdk
+    compileSdk {
+        version = release(Libs.Versions.compileSdk) { minorApiLevel = Libs.Versions.compileSdkMinor }
+    }
     minSdk = Libs.Versions.minSdk
 
     compilerOptions {
