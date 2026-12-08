@@ -1,0 +1,40 @@
+/*
+ * Source layout shared by every build (applied with `apply(from: "../gradle/source-layout.gradle")`).
+ * Written in Groovy on purpose: it only needs the Kotlin extension by name, so it works for any Kotlin plugin.
+ *
+ * Instead of Gradle's default `src/<sourceSet>/kotlin`, each module keeps its code in sibling folders:
+ *
+ *   src/            commonMain  (JVM-only modules: main)      test/            commonTest  (JVM-only: test)
+ *   src@android/    androidMain                               test@android/    androidHostTest
+ *   src@ios/        iosMain     src@jvm/  src@js/ ...         test@jvm/  test@ios/ ...
+ *   resources/      common resources   resources@<target>/    testResources/   testResources@<target>/
+ *
+ * Kotlin files sit directly in these folders (no extra `kotlin/` level).
+ */
+def aliases = [androidHost: 'android', androidDevice: 'androidInstrumented']
+
+def useLayout = { sourceSet ->
+    def name = sourceSet.name
+    String kind
+    String target
+    if (name == 'main' || name == 'test') {
+        kind = name == 'main' ? 'Main' : 'Test'
+        target = ''
+    } else if (name.endsWith('Main') || name.endsWith('Test')) {
+        kind = name.endsWith('Main') ? 'Main' : 'Test'
+        target = name.substring(0, name.length() - 4)
+        target = aliases.get(target, target)
+        if (target == 'common') target = ''
+    } else {
+        return
+    }
+    def suffix = target.isEmpty() ? '' : "@${target}"
+    sourceSet.kotlin.setSrcDirs([(kind == 'Main' ? 'src' : 'test') + suffix])
+    sourceSet.resources.setSrcDirs([(kind == 'Main' ? 'resources' : 'testResources') + suffix])
+}
+
+['org.jetbrains.kotlin.multiplatform', 'org.jetbrains.kotlin.jvm'].each { id ->
+    pluginManager.withPlugin(id) {
+        project.kotlin.sourceSets.configureEach(useLayout)
+    }
+}

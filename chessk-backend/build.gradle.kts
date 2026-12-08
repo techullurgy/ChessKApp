@@ -8,6 +8,8 @@ plugins {
     alias(server.plugins.kotlinSerializationPlugin)
 }
 
+apply(from = "../gradle/source-layout.gradle")
+
 
 group = "com.techullurgy.chessk"
 version = "0.0.1-SNAPSHOT"

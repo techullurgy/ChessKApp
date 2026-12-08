@@ -5,6 +5,7 @@ plugins {
     alias(app.plugins.composeCompiler)
 }
 
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_21
@@ -27,6 +28,13 @@ android {
             minorApiLevel = app.versions.android.compileSdkMinor.get().toInt()
         }
     }
+
+    sourceSets.getByName("main") {
+        manifest.srcFile("AndroidManifest.xml")
+        res.setSrcDirs(listOf("res"))
+        kotlin.setSrcDirs(listOf("src"))
+    }
+    sourceSets.getByName("test") { kotlin.setSrcDirs(listOf("test")) }
 
     defaultConfig {
         applicationId = "com.techullurgy.chesskapp"

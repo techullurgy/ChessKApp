@@ -16,6 +16,15 @@ The root `settings.gradle.kts` only does `includeBuild` for three independent Gr
 
 Version catalogs live in the root `gradle/` dir (`app`, `server`, `common`, `project` `.versions.toml`) with shared Kotlin/serialization/coroutines/datetime versions in `gradle/versions-shared.properties`. Each build's settings file wires these in, so change versions there, not per module. The wrapper properties are generated from `gradle/wrapper/gradle-wrapper.properties.template` by `gradle-wrapper-setup.sh` (requires `GRADLE_DISTRIBUTION_URL`).
 
+## Source layout (Gradle only, no Amper)
+
+Every module uses the same custom layout, applied by `gradle/source-layout.gradle` (`apply(from = ...)` in each module's build script; Kotlin files sit directly in the folders, there is no `kotlin/` level):
+
+- `src/` = commonMain (JVM-only modules: main), `src@android/`, `src@ios/`, `src@jvm/`, `src@js/`, `src@wasmJs/`, `src@web/` = the matching platform source sets.
+- `test/` = commonTest (JVM-only: test), `test@android/` = androidHostTest, `test@jvm/`, `test@ios/`, ...
+- `resources/` (+ `resources@<target>/`), `testResources/`; Compose resources in `composeResources/`; Android app: `res/` and `AndroidManifest.xml` at the module root.
+- Android application modules (`androidApp`) set their own dirs in the `android {}` block (AGP source sets).
+
 ## Commands
 
 Run from the specific build directory (each has its own `./gradlew`; the root one is `./gradlew` too and can address included builds, e.g. `./gradlew :chessk-backend:...` is not guaranteed — prefer `cd`).
@@ -31,7 +40,7 @@ cd chessk-frontend && ./gradlew :shared:jvmTest
 cd chessk-frontend && ./gradlew :shared:testAndroidHostTest   # Robolectric + Roborazzi screenshot tests
 ```
 
-Frontend tests in `shared/src/commonTest` run on the JVM (`:shared:jvmTest`): Mokkery 3.7.0 (needs Kotlin 2.5+) mocks `ChessKApi`/`GameConnection`, and Compose UI tests use `runComposeUiTest` with `mainClock.autoAdvance = false` (the screens have infinite animations). Run Gradle with `LC_ALL=C.UTF-8` or test reports fail. `chessk-common` has protocol tests (`cd chessk-common && ./gradlew jvmTest`). `EndToEndSmokeTest` (jvmTest) plays a full game through the real client stack when `CHESSK_E2E_URL=http://localhost:8080` points at a running backend; otherwise it is a no-op. Older frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend tests mix JUnit5 (Spring) and TestBalloon, with MockK. Android host-test task names depend on the AGP KMP plugin — check `./gradlew :shared:tasks` if unsure.
+Frontend tests in `shared/test` run on the JVM (`:shared:jvmTest`): Mokkery 3.7.0 (needs Kotlin 2.5+) mocks `ChessKApi`/`GameConnection`, and Compose UI tests use `runComposeUiTest` with `mainClock.autoAdvance = false` (the screens have infinite animations). Run Gradle with `LC_ALL=C.UTF-8` or test reports fail. `chessk-common` has protocol tests (`cd chessk-common && ./gradlew jvmTest`). `EndToEndSmokeTest` (jvmTest) plays a full game through the real client stack when `CHESSK_E2E_URL=http://localhost:8080` points at a running backend; otherwise it is a no-op. Older frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend tests mix JUnit5 (Spring) and TestBalloon, with MockK. Android host-test task names depend on the AGP KMP plugin — check `./gradlew :shared:tasks` if unsure.
 
 ## Architecture
 

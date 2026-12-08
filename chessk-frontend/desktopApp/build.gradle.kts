@@ -6,6 +6,8 @@ plugins {
     alias(app.plugins.composeCompiler)
 }
 
+apply(from = "../../gradle/source-layout.gradle")
+
 dependencies {
     implementation(project(":shared"))
 

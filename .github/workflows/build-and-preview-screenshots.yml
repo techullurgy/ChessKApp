@@ -9,7 +9,12 @@ on:
       - master
     paths:
       # source sets of every module (Kotlin, resources, manifests, build-logic code)
-      - "**/src/**"
+      - "**/src*/**"
+      - "**/test*/**"
+      - "**/res/**"
+      - "**/resources*/**"
+      - "**/composeResources/**"
+      - "**/AndroidManifest.xml"
       # Gradle build scripts, settings, properties and version catalogs / wrapper
       - "**/*.gradle"
       - "**/*.gradle.kts"

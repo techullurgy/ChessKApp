@@ -4,6 +4,8 @@ plugins {
     alias(app.plugins.mokkery)
 }
 
+apply(from = "../../gradle/source-layout.gradle")
+
 kmpConvention {
     android {
         localNamespace = "shared"
@@ -11,6 +13,7 @@ kmpConvention {
         hostTestConfigure {
             robolectric = true
             roborazzi = true
+            composeUiTest = true
         }
     }
 

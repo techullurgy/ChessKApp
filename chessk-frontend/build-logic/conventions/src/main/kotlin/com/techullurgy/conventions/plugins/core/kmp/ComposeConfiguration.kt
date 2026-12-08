@@ -14,6 +14,19 @@ internal fun composeConfigure(config: ComposeConfig) {
             pluginManager.apply(Libs.Plugins.composeMultiplatformPlugin)
             pluginManager.apply(Libs.Plugins.composeCompilerPlugin)
 
+            if(config.resources) {
+                // Compose resources live in `<module>/composeResources` (next to `src`, `test`, ...).
+                extensions.configure(org.jetbrains.compose.ComposeExtension::class.java) {
+                    (this as org.gradle.api.plugins.ExtensionAware).extensions
+                        .configure(org.jetbrains.compose.resources.ResourcesExtension::class.java) {
+                            customDirectory(
+                                sourceSetName = "commonMain",
+                                directoryProvider = layout.projectDirectory.dir("composeResources").let { d -> providers.provider { d } },
+                            )
+                        }
+                }
+            }
+
             val kmpConventionExt = extensions.getByType(KmpConventionPluginExtension::class.java)
 
             with(kmpExtension) {

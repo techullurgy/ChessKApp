@@ -8,7 +8,12 @@ on:
       - main
       - master
     paths:
-      - "**/src/**"
+      - "**/src*/**"
+      - "**/test*/**"
+      - "**/res/**"
+      - "**/resources*/**"
+      - "**/composeResources/**"
+      - "**/AndroidManifest.xml"
       - "**/*.gradle"
       - "**/*.gradle.kts"
       - "**/gradle.properties"

@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+apply(from = "../../gradle/source-layout.gradle")
+
 kotlin {
     js {
         browser()
