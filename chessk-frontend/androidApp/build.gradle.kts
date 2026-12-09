@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(app.androidx.activity.compose)
+    implementation(app.androidx.core.splashscreen)
 
     implementation(app.compose.ui.tooling.preview)
     debugImplementation(app.compose.ui.tooling)

@@ -48,11 +48,11 @@ internal val DarkChessKColors = ChessKColors(
     cellSelectedColor = Color(0xFFD9B26A),
     cellLastMoveColor = Color(0xFFE8A3B3),
 
-    backgroundTop = Color(0xFF2A0A12),
-    backgroundBottom = Color(0xFF461220),
-    auroraA = Color(0xFFD9B26A),
-    auroraB = Color(0xFF9B2F4C),
-    auroraC = Color(0xFFE07A8F),
+    backgroundTop = Color(0xFF1F0810),
+    backgroundBottom = Color(0xFF3A0F1C),
+    auroraA = Color(0xFFB8892E),
+    auroraB = Color(0xFF8A2B47),
+    auroraC = Color(0xFF5C1830),
 
     surface = Color(0x1AFFF1D6),
     surfaceStrong = Color(0x2EFFF1D6),
@@ -63,7 +63,7 @@ internal val DarkChessKColors = ChessKColors(
     textOnAccent = Color(0xFF2A0A12),
 
     accent = Color(0xFFD9B26A),
-    accentAlt = Color(0xFFC4566F),
+    accentAlt = Color(0xFF9B2F4C),
     success = Color(0xFF4ADE9B),
     danger = Color(0xFFFF6B7D),
 )
@@ -78,10 +78,10 @@ internal val LightChessKColors = ChessKColors(
     cellLastMoveColor = Color(0xFFD9788E),
 
     backgroundTop = Color(0xFFFBF3E4),
-    backgroundBottom = Color(0xFFF1DFC6),
+    backgroundBottom = Color(0xFFF1E1C9),
     auroraA = Color(0xFFE6C37F),
-    auroraB = Color(0xFFD98BA0),
-    auroraC = Color(0xFFF2B8A0),
+    auroraB = Color(0xFFE9B7BC),
+    auroraC = Color(0xFFF2D9A8),
 
     surface = Color(0x99FFFFFF),
     surfaceStrong = Color(0xCCFFFFFF),
@@ -96,3 +96,10 @@ internal val LightChessKColors = ChessKColors(
     success = Color(0xFF1FA971),
     danger = Color(0xFFD0293F),
 )
+
+/** The fixed brand colours (launcher icon, splash screens); identical in light and dark. */
+object BrandColors {
+    val Wine = Color(0xFF461220)
+    val WineDeep = Color(0xFF2A0A12)
+    val Gold = Color(0xFFD9B26A)
+}

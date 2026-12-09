@@ -62,6 +62,6 @@ plugins {
 }
 
 include(":androidApp")
-//include(":desktopApp")
+include(":desktopApp")
 
 include(":shared")

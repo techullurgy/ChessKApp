@@ -35,8 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import chesskapp.shared.generated.resources.Res
-import chesskapp.shared.generated.resources.ic_white_knight
+import com.techullurgy.chesskapp.components.BrandEmblem
 import com.techullurgy.chesskapp.core.theme.ChessKTheme
 import com.techullurgy.chesskapp.core.utils.DeviceConfigurationType
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.DesktopGameScreen
@@ -46,7 +45,6 @@ import com.techullurgy.chesskapp.screens.game_screen.adaptive.PhonePortraitGameS
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.TabletLandscapeGameScreen
 import com.techullurgy.chesskapp.screens.game_screen.adaptive.TabletPortraitGameScreen
 import com.techullurgy.chesskapp.screens.game_screen.models.GameState
-import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun GameScreen(
@@ -70,7 +68,7 @@ fun GameScreen(
             label = "gameLoadSwitch"
         ) { _ ->
             when (val current = state) {
-                GameState.Loading -> ConnectingIndicator()
+                GameState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ConnectingIndicator() }
                 is GameState.Waiting -> WaitingForOpponent(current.roomCode, onExit)
                 is GameState.Failed -> ConnectionProblem(current.message, onExit)
                 is GameState.Data -> CompositionLocalProvider(
@@ -133,14 +131,11 @@ private fun ConnectingIndicator(label: String? = "Setting up the board…") {
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "connectingT"
     )
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                painter = painterResource(Res.drawable.ic_white_knight),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(96.dp)
-                    .graphicsLayer { translationY = t * 14.dp.toPx(); rotationZ = t * 8f }
+            BrandEmblem(
+                size = 96.dp,
+                modifier = Modifier.graphicsLayer { translationY = t * 12.dp.toPx(); rotationZ = t * 6f }
             )
             if (label != null) {
                 Spacer(Modifier.height(16.dp))

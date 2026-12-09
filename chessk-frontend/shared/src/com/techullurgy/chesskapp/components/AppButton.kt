@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techullurgy.chesskapp.core.theme.ChessKTheme
@@ -60,7 +61,7 @@ fun AppButton(
 
     val shape = RoundedCornerShape(50)
     val fill = when (style) {
-        AppButtonStyle.Primary -> Brush.linearGradient(listOf(colors.accent, lerp(colors.accent, colors.danger, 0.35f)))
+        AppButtonStyle.Primary -> Brush.linearGradient(listOf(colors.accent, lerp(colors.accent, Color.Black, 0.18f)))
         AppButtonStyle.Secondary -> Brush.linearGradient(listOf(colors.surfaceStrong, colors.surface))
     }
     val contentColor = if (style == AppButtonStyle.Primary) colors.textOnAccent else colors.textPrimary
