@@ -3,11 +3,12 @@ package com.techullurgy.chesskapp.core.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import chesskapp.shared.generated.resources.Res
 import chesskapp.shared.generated.resources.bungee_regular
-import chesskapp.shared.generated.resources.roboto_variable
+import chesskapp.shared.generated.resources.manrope_variable
 import org.jetbrains.compose.resources.Font
 
 class ChesskTypography internal constructor(
@@ -31,19 +32,19 @@ class ChesskTypography internal constructor(
 
 internal val ThemeTypography @Composable get() = ChesskTypography(
     body = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = ManropeFontFamily,
         fontSize = 18.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Normal
     ),
     caption = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = ManropeFontFamily,
         fontSize = 14.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.Normal
     ),
     title = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = ManropeFontFamily,
         fontSize = 24.sp,
         lineHeight = 24.sp,
         fontWeight = FontWeight.Normal
@@ -55,12 +56,12 @@ internal val ThemeTypography @Composable get() = ChesskTypography(
     ),
 )
 
-private val RobotoFontFamily
+private val ManropeFontFamily
     @Composable get() = FontFamily(
-        Font(Res.font.roboto_variable, FontWeight.Normal),
-        Font(Res.font.roboto_variable, FontWeight.Bold),
-        Font(Res.font.roboto_variable, FontWeight.SemiBold),
-        Font(Res.font.roboto_variable, FontWeight.ExtraBold),
+        Font(Res.font.manrope_variable, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Normal.weight))),
+        Font(Res.font.manrope_variable, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight))),
+        Font(Res.font.manrope_variable, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight))),
+        Font(Res.font.manrope_variable, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.ExtraBold.weight))),
     )
 
 private val BungeeFontFamily
