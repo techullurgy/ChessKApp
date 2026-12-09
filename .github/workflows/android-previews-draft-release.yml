@@ -130,6 +130,19 @@ jobs:
           cp "$jar" "$GITHUB_WORKSPACE/$jar_name"
           echo "JAR_NAME=$jar_name" >> "$GITHUB_ENV"
 
+      # Android debug APK
+      - name: Build Android debug APK
+        working-directory: chessk-frontend
+        run: |
+          set -euo pipefail
+          ./gradlew :androidApp:assembleDebug
+          apk="$(find androidApp/build/outputs/apk/debug -name '*.apk' | head -n1)"
+          [ -n "$apk" ] || { echo "::error::No debug APK produced"; exit 1; }
+          safe_branch="${BRANCH//\//-}"
+          apk_name="chessk-android-${safe_branch}-debug.apk"
+          cp "$apk" "$GITHUB_WORKSPACE/$apk_name"
+          echo "APK_NAME=$apk_name" >> "$GITHUB_ENV"
+
       # e) Previews-$branchName.zip (slashes in the branch name are not valid in file names)
       - name: Package Previews-${{ github.ref_name }}.zip
         run: |
@@ -157,7 +170,7 @@ jobs:
             echo "- Workflow run: [#$GITHUB_RUN_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
             echo "- Updated: $(date -u '+%Y-%m-%d %H:%M UTC')"
             echo "- Total PNG files: $PNG_COUNT"
-            echo "- Assets: \`$ZIP_NAME\` (previews), \`$JAR_NAME\` (backend executable jar, run with \`java -jar\`; needs Java 25)"
+            echo "- Assets: \`$ZIP_NAME\` (previews), \`$JAR_NAME\` (backend executable jar, run with \`java -jar\`; needs Java 25), \`$APK_NAME\` (Android debug APK)"
             echo
             echo "| Module | Previews found | Rendered |"
             echo "|---|---|---|"
@@ -190,10 +203,11 @@ jobs:
           }
           upload "$ZIP_NAME" application/zip "$GITHUB_WORKSPACE/$ZIP_NAME"
           upload "$JAR_NAME" application/java-archive "$GITHUB_WORKSPACE/$JAR_NAME"
+          upload "$APK_NAME" application/vnd.android.package-archive "$GITHUB_WORKSPACE/$APK_NAME"
 
           {
             echo "### $title"
-            echo "Rendered **$PNG_COUNT** PNG files into \`$ZIP_NAME\`; backend jar \`$JAR_NAME\`"
+            echo "Rendered **$PNG_COUNT** PNG files into \`$ZIP_NAME\`; backend jar \`$JAR_NAME\`, debug APK \`$APK_NAME\`"
             echo
             echo "Draft release: $(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" --jq .html_url)"
           } >> "$GITHUB_STEP_SUMMARY"
