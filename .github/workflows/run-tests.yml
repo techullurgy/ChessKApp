@@ -31,7 +31,7 @@ permissions:
 
 env:
   # See build-and-preview-screenshots.yml: the committed wrapper properties are machine specific.
-  GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.9.3-all.zip
+  GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.9.4-all.zip
   COMPILE_SDK: "37.2"
   BUILD_TOOLS: "36.0.0"
   # Test names contain non-ASCII characters; keep the report generator happy.

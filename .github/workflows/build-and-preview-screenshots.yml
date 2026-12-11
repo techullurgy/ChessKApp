@@ -37,7 +37,7 @@ env:
   # The committed wrapper properties point at a file on a developer machine, so CI
   # regenerates them from gradle/wrapper/gradle-wrapper.properties.template.
   # Must be the "-all" distribution: the template pins that archive's checksum.
-  GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.9.3-all.zip
+  GRADLE_DISTRIBUTION_URL: https://services.gradle.org/distributions/gradle-9.9.4-all.zip
   # Android SDK packages installed with the Android CLI (compileSdk from gradle/project.versions.toml).
   COMPILE_SDK: "37.2"
   BUILD_TOOLS: "36.0.0"
