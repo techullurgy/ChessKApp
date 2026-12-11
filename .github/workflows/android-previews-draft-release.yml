@@ -1,4 +1,4 @@
-name: Android Previews - Render and Draft Release
+name: Branch Draft Release (previews, apps, server)
 
 # Push to any branch except the default branch (main), and only when Kotlin sources changed.
 on:
@@ -7,7 +7,12 @@ on:
       - main
     paths:
       - "**/src*/**/*.kt"
+      - "**/src*/**/*.swift"
+      - "**/build.gradle.kts"
+      - "gradle/*.toml"
+      - "gradle/wrapper/*.template"
       - ".github/workflows/android-previews-draft-release.yml"
+      - ".github/scripts/draft-release.sh"
 
 # A newer push to the same branch cancels the run still in progress.
 concurrency:
@@ -22,10 +27,23 @@ env:
   COMPILE_SDK: "37.2"
   BUILD_TOOLS: "36.0.0"
   BRANCH: ${{ github.ref_name }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
+  # One draft release per branch, created once so the parallel jobs below never race.
+  release:
+    name: Create/find the draft release
+    runs-on: ubuntu-latest
+    outputs:
+      rid: ${{ steps.ensure.outputs.rid }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ensure
+        run: echo "rid=$(.github/scripts/draft-release.sh ensure)" >> "$GITHUB_OUTPUT"
+
   previews:
-    name: Render previews and update draft release
+    name: Linux - previews, Android APK, backend jar, .deb
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -153,61 +171,98 @@ jobs:
           echo "ZIP_NAME=$zip_name" >> "$GITHUB_ENV"
           echo "SAFE_BRANCH=$safe_branch" >> "$GITHUB_ENV"
 
-      # f) Draft release "Previews-$branchName": create it or update description and asset
-      - name: Create/update draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload assets to the draft release
         run: |
           set -euo pipefail
-          title="Previews-${BRANCH}"
-          tag="previews-${SAFE_BRANCH}"
+          rid="${{ needs.release.outputs.rid }}"
+          for f in "$ZIP_NAME" "$JAR_NAME" "$APK_NAME"; do
+            .github/scripts/draft-release.sh upload "$rid" "$GITHUB_WORKSPACE/$f"
+          done
+          echo "PNG count: $PNG_COUNT" >> "$GITHUB_STEP_SUMMARY"
 
-          # description (regenerated on every run)
-          {
-            echo "Compose \`@Preview\` screenshots for branch \`$BRANCH\`, rendered with the Android CLI."
-            echo
-            echo "- Commit: [\`${GITHUB_SHA:0:7}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)"
-            echo "- Workflow run: [#$GITHUB_RUN_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
-            echo "- Updated: $(date -u '+%Y-%m-%d %H:%M UTC')"
-            echo "- Total PNG files: $PNG_COUNT"
-            echo "- Assets: \`$ZIP_NAME\` (previews), \`$JAR_NAME\` (backend executable jar, run with \`java -jar\`; needs Java 25), \`$APK_NAME\` (Android debug APK)"
-            echo
-            echo "| Module | Previews found | Rendered |"
-            echo "|---|---|---|"
-            while IFS=$'\t' read -r m f r; do echo "| \`$m\` | $f | $r |"; done < "$RUNNER_TEMP/summary.tsv"
-          } > "$RUNNER_TEMP/body.md"
+      - name: Package and upload the Linux desktop app (.deb)
+        working-directory: chessk-frontend
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends fakeroot >/dev/null
+          ./gradlew :desktopApp:packageDeb
+          deb="$(find desktopApp/build/compose/binaries -name '*.deb' | head -n1)"
+          ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$deb" "chessk-desktop-${SAFE_BRANCH}-linux.deb"
 
-          # find the draft release with this name, or create it
-          rid="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                  --jq ".[] | select(.draft and .name == \"$title\") | .id" | head -n1)"
-          if [ -z "$rid" ]; then
-            rid="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
-                    -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" \
-                    -F draft=true -F body=@"$RUNNER_TEMP/body.md" --jq .id)"
-            echo "Created draft release $rid"
-          else
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$rid" \
-              -f name="$title" -F draft=true -F body=@"$RUNNER_TEMP/body.md" > /dev/null
-            echo "Updated draft release $rid"
-          fi
+  desktop-windows:
+    name: Windows - desktop .msi
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle wrapper
+        run: |
+          sh gradle-wrapper-setup.sh
+          cp gradlew chessk-frontend/gradlew
+          chmod +x chessk-frontend/gradlew
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Branch name for file names
+        run: echo "SAFE_BRANCH=${BRANCH//\//-}" >> "$GITHUB_ENV"
+      - name: Package MSI
+        working-directory: chessk-frontend
+        run: |
+          ./gradlew :desktopApp:packageMsi
+          msi="$(find desktopApp/build/compose/binaries -name '*.msi' | head -n1)"
+          ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$msi" "chessk-desktop-${SAFE_BRANCH}-windows.msi"
 
-          # replace the assets
-          upload() { # name, content type, file
-            for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" \
-                          --jq ".assets[] | select(.name == \"$1\") | .id"); do
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
-            done
-            gh api -X POST \
-              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$rid/assets?name=$1" \
-              -H "Content-Type: $2" --input "$3" > /dev/null
-          }
-          upload "$ZIP_NAME" application/zip "$GITHUB_WORKSPACE/$ZIP_NAME"
-          upload "$JAR_NAME" application/java-archive "$GITHUB_WORKSPACE/$JAR_NAME"
-          upload "$APK_NAME" application/vnd.android.package-archive "$GITHUB_WORKSPACE/$APK_NAME"
+  macos:
+    name: macOS - desktop .dmg and iOS simulator app
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle wrapper
+        run: |
+          sh gradle-wrapper-setup.sh
+          cp gradlew chessk-frontend/gradlew
+          chmod +x chessk-frontend/gradlew
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Branch name for file names
+        run: echo "SAFE_BRANCH=${BRANCH//\//-}" >> "$GITHUB_ENV"
+      - name: Package DMG
+        working-directory: chessk-frontend
+        run: |
+          ./gradlew :desktopApp:packageDmg
+          dmg="$(find desktopApp/build/compose/binaries -name '*.dmg' | head -n1)"
+          ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$dmg" "chessk-desktop-${SAFE_BRANCH}-macos.dmg"
 
-          {
-            echo "### $title"
-            echo "Rendered **$PNG_COUNT** PNG files into \`$ZIP_NAME\`; backend jar \`$JAR_NAME\`, debug APK \`$APK_NAME\`"
-            echo
-            echo "Draft release: $(gh api "repos/$GITHUB_REPOSITORY/releases/$rid" --jq .html_url)"
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build iOS simulator debug app
+        working-directory: chessk-frontend
+        run: |
+          set -euo pipefail
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build
+          app="$(find "$RUNNER_TEMP/ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' | head -n1)"
+          zip="$RUNNER_TEMP/chessk-ios-simulator-${SAFE_BRANCH}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+          ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$zip" "chessk-ios-simulator-${SAFE_BRANCH}.zip"
+
+  finalize:
+    name: Update the release description
+    needs: [release, previews, desktop-windows, macos]
+    if: ${{ always() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/draft-release.sh describe "${{ needs.release.outputs.rid }}"
+      - run: |
+          echo "Draft release: $(gh api repos/$GITHUB_REPOSITORY/releases/${{ needs.release.outputs.rid }} --jq .html_url)" >> "$GITHUB_STEP_SUMMARY"

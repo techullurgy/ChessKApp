@@ -18,7 +18,7 @@ kmpConvention {
     }
 
     ios {
-        enabled.set(false)
+        frameworkName.set("Shared")
     }
 
     jvm {}
