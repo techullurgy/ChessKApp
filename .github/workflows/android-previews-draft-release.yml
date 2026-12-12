@@ -9,6 +9,8 @@ on:
       - "**/src*/**/*.kt"
       - "**/src*/**/*.swift"
       - "**/build.gradle.kts"
+      - "**/settings.gradle.kts"
+      - "**/settings.local.properties.example"
       - "gradle/*.toml"
       - "gradle/wrapper/*.template"
       - ".github/workflows/android-previews-draft-release.yml"
@@ -185,7 +187,10 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends fakeroot >/dev/null
+          # Desktop only: leave :androidApp out of this build
+          echo "modules=desktopApp" > settings.local.properties
           ./gradlew :desktopApp:packageDeb
+          rm settings.local.properties
           deb="$(find desktopApp/build/compose/binaries -name '*.deb' | head -n1)"
           ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$deb" "chessk-desktop-${SAFE_BRANCH}-linux.deb"
 
@@ -214,6 +219,8 @@ jobs:
       - name: Package MSI
         working-directory: chessk-frontend
         run: |
+          # Desktop only: no :androidApp, so no Android SDK is needed (see settings.local.properties.example)
+          echo "modules=desktopApp" > settings.local.properties
           ./gradlew :desktopApp:packageMsi
           msi="$(find desktopApp/build/compose/binaries -name '*.msi' | head -n1)"
           ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$msi" "chessk-desktop-${SAFE_BRANCH}-windows.msi"
@@ -240,6 +247,7 @@ jobs:
       - name: Package DMG
         working-directory: chessk-frontend
         run: |
+          echo "modules=desktopApp" > settings.local.properties
           ./gradlew :desktopApp:packageDmg
           dmg="$(find desktopApp/build/compose/binaries -name '*.dmg' | head -n1)"
           ../.github/scripts/draft-release.sh upload "${{ needs.release.outputs.rid }}" "$dmg" "chessk-desktop-${SAFE_BRANCH}-macos.dmg"
@@ -248,6 +256,8 @@ jobs:
         working-directory: chessk-frontend
         run: |
           set -euo pipefail
+          # iOS only: the Xcode build runs :shared:embedAndSignAppleFrameworkForXcode, no Android needed
+          echo "modules=shared" > settings.local.properties
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build

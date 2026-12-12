@@ -42,6 +42,15 @@ cd chessk-frontend && ./gradlew :shared:testAndroidHostTest   # Robolectric + Ro
 
 Frontend tests in `shared/test` run on the JVM (`:shared:jvmTest`): Mokkery 3.7.0 (needs Kotlin 2.5+) mocks `ChessKApi`/`GameConnection`, and Compose UI tests use `runComposeUiTest` with `mainClock.autoAdvance = false` (the screens have infinite animations). Run Gradle with `LC_ALL=C.UTF-8` or test reports fail. `chessk-common` has protocol tests (`cd chessk-common && ./gradlew jvmTest`). `EndToEndSmokeTest` (jvmTest) plays a full game through the real client stack when `CHESSK_E2E_URL=http://localhost:8080` points at a running backend; otherwise it is a no-op. Older frontend tests use TestBalloon (not plain JUnit/kotlin.test discovery); backend tests mix JUnit5 (Spring) and TestBalloon, with MockK. Android host-test task names depend on the AGP KMP plugin — check `./gradlew :shared:tasks` if unsure.
 
+## Partial builds: `settings.local.properties`
+
+Optional, gitignored files (`*.local.properties`) narrow what Gradle loads, so a run for one target needs only its own SDK:
+
+- repo root `settings.local.properties`: `builds=backend` (any of `frontend`, `backend`, `common`; `chessk-common` is always added). Only matters when running from the root composite build.
+- `chessk-frontend/settings.local.properties`: `modules=desktopApp` (any of `androidApp`, `desktopApp`, `shared`; dependencies are added automatically from `project(":x")` in each module's `build.gradle.kts`). When `:androidApp` is not in the build, `shared` drops its Android target, so no Android SDK is needed.
+- `-Pchessk.builds=…` / `-Pchessk.modules=…` do the same for one run without a file. Copy `settings.local.properties.example` (root and `chessk-frontend/`) to start. No file means everything is built.
+- CI: the Android job uses no local file (it builds everything and previews); the desktop (`.deb`, `.msi`, `.dmg`) and iOS jobs in `android-previews-draft-release.yml` write a file with just their module.
+
 ## Architecture
 
 **Protocol (`chessk-common`)**: Polymorphic events in `events/client_to_server` (`EnterRoomHandshake`, `CellSelection`, `PieceMove`, `ResetSelection`, `Disconnected`) and `events/server_to_client` (`GameStarted`, `GameUpdate`, `SelectionResult`, `ResetSelectionDone`, `TimerUpdate`), serialized with kotlinx.serialization through `baseEventJson` (`BaseEventsJson.kt`). Adding or changing an event means updating this module, the backend handler, and the frontend `GameViewModel`.

@@ -8,6 +8,9 @@ apply(from = "../../gradle/source-layout.gradle")
 
 kmpConvention {
     android {
+        // Only built when :androidApp is part of the build (settings.local.properties can leave it out,
+        // e.g. for desktop/iOS/web builds, which then need no Android SDK).
+        enabled.set(rootProject.findProject(":androidApp") != null)
         localNamespace = "shared"
         hostTest.set(true)
         hostTestConfigure {
@@ -57,7 +60,7 @@ kotlin {
             implementation(app.datastore.preferences.core)
         }
 
-        getByName("androidHostTest").dependencies {
+        findByName("androidHostTest")?.dependencies {
             implementation(app.testBalloon.integration.robolectric)
         }
 

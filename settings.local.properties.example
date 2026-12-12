@@ -1,0 +1,7 @@
+# Copy to settings.local.properties (gitignored) to load only some of the three builds.
+# Without this file all of them are included. Names: frontend, backend, common
+# (chessk-common is always added, the others depend on it).
+builds=backend
+#
+# One run, no file: ./gradlew -Pchessk.builds=backend ...
+# Each build also has its own selection: chessk-frontend/settings.local.properties.example

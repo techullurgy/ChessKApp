@@ -1,0 +1,9 @@
+# Copy to settings.local.properties (gitignored) to load only part of the frontend build.
+# Without this file every module is included.
+#
+# Only these modules plus the modules they depend on (project(":...") in their build.gradle.kts).
+# Modules: androidApp, desktopApp, shared
+# Without androidApp the shared module drops its Android target, so no Android SDK is needed.
+modules=desktopApp
+#
+# One run, no file: ./gradlew -Pchessk.modules=desktopApp :desktopApp:run
